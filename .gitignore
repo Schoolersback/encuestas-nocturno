@@ -1,0 +1,24 @@
+# Secretos / entorno local
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Sistema
+.DS_Store
+
+# Datos generados, caches y volcados (NO subir: pueden contener datos de alumnos)
+datos_dashboard.json
+raw_getCoursesGroups.json
+cobertura_cache.json
+cobertura_groups_cache.json
+monday_rsk_porgrupo.json
+rsk_faltantes.json
+explore_output.json
+explore_cursos_output.json
+tabla_cobertura.html
+
+# Logs
+*.log

@@ -1,0 +1,3126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard de Encuestas · Schoolers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── RESET & BASE ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Nunito','Segoe UI',system-ui,sans-serif;background:#f5f3ef;color:#585757;font-size:14px;line-height:1.6}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;border:none;background:none;font:inherit;color:inherit}
+
+/* ── HEADER ── */
+header{background:#fff;color:#23282d;padding:14px 32px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.08);border-bottom:3px solid #e7b141}
+.logo-img{height:30px;width:auto;display:block}
+.logo-fallback{font-size:20px;font-weight:800;letter-spacing:-.3px;color:#23282d}
+.logo-fallback .dot{color:#e7b141}
+.logo-fallback .io{color:#e7b141;font-weight:400}
+.header-divider{width:1px;height:26px;background:#ede8e0;flex-shrink:0}
+.header-subtitle{font-size:13px;color:#aaa;font-weight:600;white-space:nowrap}
+.breadcrumb{display:flex;align-items:center;gap:4px;font-size:13px;margin-left:auto;flex-wrap:wrap}
+.breadcrumb .sep{color:#ccc;margin:0 2px}
+.breadcrumb .crumb{cursor:pointer;padding:3px 8px;border-radius:6px;transition:background .15s,color .15s;font-weight:600;color:#585757}
+.breadcrumb .crumb:hover{background:rgba(231,177,65,.15);color:#e7b141}
+.breadcrumb .crumb.active{color:#e7b141;cursor:default}
+.breadcrumb .crumb.active:hover{background:none}
+.meta-bar{font-size:11px;color:#bbb;margin-left:8px;white-space:nowrap}
+.global-filter{display:flex;align-items:center;gap:6px;margin-left:8px}
+.global-filter select{font-size:12px;padding:5px 10px;border:1.5px solid #ede8e0;border-radius:8px;background:#fff;color:#585757;font-weight:600;cursor:pointer;max-width:220px;transition:border-color .15s}
+.global-filter select:focus{outline:none;border-color:#e7b141}
+.global-filter select.active-filter{border-color:#e7b141;background:#fffbeb;color:#23282d}
+.global-filter label{font-size:11px;color:#aaa;font-weight:700;white-space:nowrap}
+
+/* ── VIEWS ── */
+.view{display:none;padding:28px 32px 40px;animation:fadeIn .2s ease}
+.view.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ── PAGE TITLE ── */
+.page-title{font-size:22px;font-weight:800;color:#23282d;margin-bottom:4px}
+.page-subtitle{color:#999;font-size:13px;margin-bottom:20px}
+
+/* ── BACK BUTTON ── */
+.back-btn{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1.5px solid #ede8e0;color:#585757;border-radius:8px;padding:7px 16px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:18px;transition:background .15s,color .15s,border-color .15s}
+.back-btn:hover{background:#e7b141;color:#fff;border-color:#e7b141}
+
+/* ── COURSE DETAIL PANEL ── */
+.course-detail-panel{margin-bottom:28px}
+.course-detail-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:10px}
+.course-groups-label{font-size:13px;font-weight:700;color:#23282d;margin-bottom:16px;margin-top:8px}
+
+/* ── SUMMARY TABLE (home) ── */
+.summary-block{background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.06);overflow:hidden;margin-bottom:32px;border:1px solid #ede8e0}
+.summary-block-title{padding:14px 22px;font-weight:800;font-size:14px;color:#23282d;border-bottom:2px solid #f5f3ef;display:flex;align-items:center;gap:8px}
+.summary-block-title .pill{background:#e7b141;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.5px;text-transform:uppercase}
+.sum-table{width:100%;border-collapse:collapse}
+.sum-table th{background:#23282d;color:#fff;padding:10px 16px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+.sum-table th.sortable{cursor:pointer;user-select:none}
+.sum-table th.sortable:hover{background:#3a4047}
+.sum-table th.sort-asc::after{content:' ↑';opacity:.8}
+.sum-table th.sort-desc::after{content:' ↓';opacity:.8}
+.sum-table td{padding:11px 16px;border-bottom:1px solid #f5f3ef;vertical-align:middle;font-size:13px}
+.sum-table tr:last-child td{border-bottom:none}
+.sum-table tr:hover td{background:#fffbf2}
+.sum-table .course-link{font-weight:700;color:#23282d;cursor:pointer;transition:color .15s}
+.sum-table .course-link:hover{color:#e7b141}
+.sum-table tr.active-row td:first-child{border-left:3px solid #3cb371}
+.sum-table tr.active-row td{background:#f6fdf8}
+.sum-table tr.active-row:hover td{background:#edfaf2}
+.date-chip{display:inline-flex;align-items:center;gap:5px;background:#f5f3ef;border-radius:20px;padding:3px 10px;font-size:12px;color:#888;font-weight:600}
+.active-badge{display:inline-flex;align-items:center;gap:4px;background:#e8f8ee;color:#2a9a57;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;margin-left:7px;vertical-align:middle;letter-spacing:.3px;white-space:nowrap}
+.active-badge::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#3cb371;animation:pulse-dot 2s ease-in-out infinite}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.75)}}
+.card.active-course{border-color:#3cb37140}
+.card.active-course:hover{border-color:#3cb371;box-shadow:0 8px 24px rgba(60,179,113,.18)}
+.card-active-badge{display:inline-flex;align-items:center;gap:4px;background:#e8f8ee;color:#2a9a57;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;letter-spacing:.3px;margin-top:4px}
+
+/* ── SUMMARY FILTER ── */
+.summary-filter-bar{margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.summary-filter-bar input{width:100%;max-width:300px;padding:7px 12px;border:1px solid #ddd;border-radius:8px;font-size:13px;outline:none;transition:border-color .2s}
+.summary-filter-bar input:focus{border-color:#e7b141}
+.summary-active-btn{padding:7px 14px;border:1.5px solid #3cb371;border-radius:8px;font-size:12px;font-weight:700;background:#fff;color:#3cb371;cursor:pointer;transition:all .15s;white-space:nowrap}
+.summary-active-btn:hover{background:#e8f8ee}
+.summary-active-btn.on{background:#3cb371;color:#fff}
+
+/* ── CARDS GRID ── */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.card{background:#fff;border-radius:14px;padding:22px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s;border:2px solid transparent}
+.card:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(231,177,65,.2);border-color:#e7b141}
+.card-title{font-size:15px;font-weight:800;color:#23282d;margin-bottom:8px;line-height:1.3}
+.card-meta{font-size:12px;color:#aaa;margin-bottom:16px}
+.card-kpis{display:flex;gap:10px;flex-wrap:wrap}
+.kpi-chip{display:flex;flex-direction:column;align-items:center;background:#f5f3ef;border-radius:10px;padding:8px 14px;min-width:72px;border:1px solid #ede8e0}
+.cat-section{margin-bottom:32px}
+.cat-header{font-size:13px;font-weight:800;color:#e7b141;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;padding-bottom:6px;border-bottom:2px solid #f5f3ef}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.module-link{cursor:pointer;color:#23282d;font-weight:700;transition:color .15s;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.module-link:hover{color:#e7b141;text-decoration-color:#e7b141}
+.egh-parte-row td{padding:6px 10px 4px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;border-bottom:2px solid currentColor}
+.egh-parte-p1{background:#eef4ff;color:#3b6fd4;border-top:3px solid #3b6fd4}
+.egh-parte-p2{background:#f0fdf4;color:#2a8c55;border-top:3px solid #2a8c55}
+.egh-parte-p3{background:#fff7ed;color:#b45a10;border-top:3px solid #b45a10}
+.kpi-chip .val{font-size:19px;font-weight:800;color:#23282d}
+.kpi-chip .lbl{font-size:10px;color:#aaa;text-transform:uppercase;letter-spacing:.4px;text-align:center;margin-top:1px}
+
+/* ── SCORE COLORS ── */
+.green{color:#1a5c2e}.bg-green{background:#c6f0d4}
+.amber{color:#2e7d42}.bg-amber{background:#e0f5e6}
+.red{color:#8a5a00}.bg-red{background:#fff3d0}
+.gray{color:#aaa}.bg-gray{background:#f5f3ef}
+
+/* ── GROUP DETAIL ── */
+.group-header{background:#fff;border-radius:14px;padding:22px 26px;box-shadow:0 2px 8px rgba(0,0,0,.05);margin-bottom:20px;display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:space-between;border:1px solid #ede8e0}
+.group-header-info h2{font-size:18px;font-weight:800;color:#23282d}
+.group-header-info p{color:#aaa;font-size:13px;margin-top:4px}
+.kpi-row{display:flex;gap:12px;flex-wrap:wrap}
+.kpi-box{text-align:center;background:#f5f3ef;border-radius:12px;padding:12px 18px;border:1px solid #ede8e0;min-width:100px}
+.kpi-box .val{display:block;font-size:24px;font-weight:800;color:#e7b141}
+.kpi-box .lbl{display:block;font-size:10px;color:#aaa;margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
+
+/* ── TABS ── */
+.tab-bar{display:flex;gap:0;margin-bottom:20px;border-bottom:2px solid #ede8e0}
+.tab-btn{padding:10px 22px;font-size:14px;font-weight:700;color:#aaa;border-bottom:3px solid transparent;margin-bottom:-2px;cursor:pointer;transition:color .15s,border-color .15s;background:none;border-top:none;border-left:none;border-right:none}
+.tab-btn.active{color:#e7b141;border-bottom-color:#e7b141}
+.tab-btn:hover:not(.active){color:#585757;border-bottom-color:#ccc}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+/* ── TABLA DE MÓDULOS ── */
+.table-card{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.05);overflow:hidden;margin-bottom:22px;border:1px solid #ede8e0}
+.table-card-title{padding:14px 20px;font-weight:800;font-size:14px;border-bottom:2px solid #f5f3ef;color:#23282d}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{background:#23282d;color:#fff;padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{background:#3a4047}
+th.sort-asc::after{content:' ↑';opacity:.8}
+th.sort-desc::after{content:' ↓';opacity:.8}
+td{padding:10px 14px;border-bottom:1px solid #f5f3ef;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fffbf2!important}
+.mod-name{font-weight:700;color:#23282d;max-width:260px}
+.center{text-align:center}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-weight:700;font-size:12px;white-space:nowrap}
+.bar-wrap{display:flex;align-items:center;gap:6px;min-width:120px}
+.bar-bg{flex:1;height:7px;border-radius:4px;background:#ede8e0;overflow:hidden;min-width:60px}
+.bar-fill{height:100%;border-radius:4px}
+.bar-lbl{font-size:12px;font-weight:700;color:#585757;white-space:nowrap;min-width:40px;text-align:right}
+
+/* ── COMENTARIOS ── */
+.comments-card{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.05);overflow:hidden;margin-bottom:22px;border:1px solid #ede8e0}
+.comments-card-title{padding:14px 20px;font-weight:800;font-size:14px;border-bottom:2px solid #f5f3ef;color:#23282d}
+.comments-body{padding:16px 20px}
+.mod-block{margin-bottom:18px}
+.mod-block:last-child{margin-bottom:0}
+.mod-block h4{font-size:13px;color:#e7b141;font-weight:700;margin-bottom:8px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.mod-h4-trainer{font-size:12px;font-weight:500;color:#a8a8a8;font-style:italic}
+.comment-item{background:#f5f3ef;border-left:3px solid #e7b141;padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;color:#585757;margin-bottom:8px}
+.comment-meta{display:flex;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap}
+.comment-student{font-size:11px;font-weight:700;color:#585757}
+.comment-date{font-size:11px;color:#8a8a8a}
+.comment-empresa{font-size:11px;color:#fff;background:#5b9bb5;border-radius:10px;padding:1px 7px;font-weight:600}
+.comment-meta-sep{font-size:11px;color:#bbb}
+.comment-text{font-size:13px;line-height:1.5}
+.neg-badge{background:#fde8e8;color:#9b1c1c;border-radius:12px;padding:2px 8px;font-size:10px;font-weight:700}
+.no-comments{text-align:center;padding:40px 20px;color:#ccc;font-size:13px}
+/* ── FILTROS DE COMENTARIOS ── */
+.comment-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 20px 12px;border-bottom:1px solid #f5f3ef;background:#fafaf8}
+.sentiment-filters{display:flex;gap:4px;flex-wrap:wrap}
+.sf-btn{background:#f0ede8;border:none;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600;color:#666;cursor:pointer;transition:background .15s,color .15s}
+.sf-btn.active{background:#23282d;color:#fff}
+.sf-btn:hover:not(.active){background:#ddd8d0}
+.kw-filter{flex:1;min-width:160px;border:1px solid #ddd;border-radius:20px;padding:4px 12px;font-size:12px;outline:none;background:#fff;color:#333}
+.kw-filter:focus{border-color:#888}
+.mod-filter{padding:4px 10px 4px 14px;border:1.5px solid #e0dbd0;border-radius:20px;font-size:12px;font-weight:600;background:#fff;cursor:pointer;color:#585757;outline:none;max-width:260px}
+.mod-filter:focus{border-color:#e8a020}
+.comment-item.hidden{display:none}
+.mod-block.hidden{display:none}
+/* ── TOOLTIPS DE CABECERA ── */
+.tip-icon{font-size:10px;color:#bbb;margin-left:3px;vertical-align:middle;line-height:1;cursor:help}
+#_global_tip{display:none;position:fixed;background:#23282d;color:#fff;padding:7px 11px;border-radius:7px;font-size:11px;width:230px;line-height:1.5;z-index:9999;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none;white-space:normal}
+
+/* ── RANKING FORMADORES ── */
+.rank-table{width:100%;border-collapse:collapse}
+.rank-table th{background:#23282d;color:#fff;padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.rank-table td{padding:10px 14px;border-bottom:1px solid #f5f3ef;vertical-align:middle}
+.rank-table tr:last-child td{border-bottom:none}
+.rank-table tr:hover td{background:#fffbf2}
+.rank-num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:11px;font-weight:800}
+.rank-1{background:#fef3c7;color:#92600a}
+.rank-2{background:#f0f0f0;color:#707070}
+.rank-3{background:#fde8e8;color:#92600a}
+.rank-other{background:#f5f3ef;color:#aaa;font-size:10px}
+
+/* ── ALERTAS COMENTARIOS NEGATIVOS ── */
+#neg-alert-badge{display:none;position:fixed;top:70px;right:24px;z-index:200;align-items:center;gap:6px;background:#e05050;color:#fff;border:none;border-radius:24px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(224,80,80,.4);transition:transform .15s,box-shadow .15s}
+#neg-alert-badge:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(224,80,80,.5)}
+.neg-count{background:#fff;color:#e05050;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;margin-left:2px}
+#neg-modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;align-items:center;justify-content:center;padding:20px}
+.neg-modal{background:#fff;border-radius:16px;width:100%;max-width:680px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,.25)}
+.neg-modal-header{padding:18px 24px;border-bottom:2px solid #f5f3ef;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.neg-modal-header h3{font-size:15px;font-weight:800;color:#23282d}
+.neg-modal-actions{display:flex;gap:10px;align-items:center}
+.neg-close-btn{background:none;border:none;font-size:20px;cursor:pointer;color:#aaa;line-height:1;padding:4px}
+.neg-close-btn:hover{color:#585757}
+.neg-mark-all-btn{background:#23282d;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer}
+.neg-mark-all-btn:hover{background:#e7b141}
+#neg-modal-body{overflow-y:auto;padding:16px 24px;flex:1}
+.neg-alert-item{background:#fff5f5;border:1px solid #fbd0d0;border-left:4px solid #e05050;border-radius:0 10px 10px 0;padding:14px 16px;margin-bottom:12px;transition:opacity .2s}
+.neg-alert-item.reviewed{background:#f5f5f5;border-color:#e0e0e0;border-left-color:#ccc;opacity:.65}
+.neg-alert-meta{font-size:11px;color:#888;margin-bottom:6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.neg-alert-course{font-weight:700;color:#585757}
+.neg-alert-sep{color:#ccc}
+.neg-alert-student{font-style:italic}
+.neg-alert-text{font-size:13px;color:#585757;line-height:1.5;margin-bottom:10px}
+.neg-review-btn{background:#e05050;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer}
+.neg-review-btn:hover{background:#c03a3a}
+.neg-reviewed-tag{font-size:11px;color:#4aab6d;font-weight:700}
+.neg-reviewed-section{margin-top:20px;border-top:1px solid #f0ede8;padding-top:16px}
+.neg-reviewed-label{font-size:11px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.neg-empty{text-align:center;padding:40px 20px;color:#aaa;font-size:14px}
+
+/* ── GESTIÓN DE COMENTARIOS ── */
+.cm-nav-btn{display:inline-flex;align-items:center;gap:5px;background:#f5f3ef;border:1.5px solid #ede8e0;color:#888;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
+.cm-nav-btn:hover{background:#fff8e8;border-color:#e7b141;color:#e7b141}
+.cm-pending-badge{background:#e05050;color:#fff;border-radius:50%;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;margin-left:2px}
+.cm-kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.cm-kpi{text-align:center;background:#fff;border-radius:12px;padding:14px 20px;border:1px solid #ede8e0;min-width:110px;box-shadow:0 2px 8px rgba(0,0,0,.04);cursor:pointer;transition:all .2s ease}
+.cm-kpi:hover{border-color:#e7b141;box-shadow:0 2px 12px rgba(231,177,65,.15);transform:translateY(-1px)}
+.cm-kpi.active{border-color:#e7b141;background:#fdf8ee;box-shadow:0 2px 12px rgba(231,177,65,.2)}
+.cm-kpi .val{display:block;font-size:26px;font-weight:800;color:#e7b141}
+.cm-kpi .lbl{display:block;font-size:10px;color:#aaa;margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
+.cm-kpi.alert .val{color:#e05050}
+.cm-kpi.alert:hover{border-color:#e05050;box-shadow:0 2px 12px rgba(224,80,80,.15)}
+.cm-kpi.alert.active{border-color:#e05050;background:#fef2f2;box-shadow:0 2px 12px rgba(224,80,80,.2)}
+.cm-filters-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;margin-bottom:16px}
+.cm-filters-bar select,.cm-filters-bar input{padding:5px 10px;border:1.5px solid #e0dbd0;border-radius:8px;font-size:12px;font-weight:600;background:#fff;cursor:pointer;color:#585757;outline:none}
+.cm-filters-bar select:focus,.cm-filters-bar input:focus{border-color:#e7b141}
+.cm-filters-bar .cm-btn{background:#23282d;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer}
+.cm-filters-bar .cm-btn:hover{background:#e7b141}
+.cm-filters-bar .cm-btn.secondary{background:#f5f3ef;color:#585757;border:1.5px solid #ede8e0}
+.cm-filters-bar .cm-btn.secondary:hover{background:#fff8e8;border-color:#e7b141;color:#e7b141}
+.cm-table-wrap{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.05);overflow:hidden;border:1px solid #ede8e0;margin-bottom:20px}
+.cm-table{width:100%;border-collapse:collapse}
+.cm-table th{background:#23282d;color:#fff;padding:9px 12px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.cm-table td{padding:8px 12px;border-bottom:1px solid #f5f3ef;vertical-align:middle;font-size:12px}
+.cm-table tr:hover td{background:#fffbf2}
+.cm-table .cm-text{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-table .cm-text:hover{white-space:normal;overflow:visible}
+.cm-status-chip{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap}
+.cm-status-nuevo{background:#fde8e8;color:#9b1c1c}
+.cm-status-leido{background:#fef3c7;color:#92600a}
+.cm-status-comunicacion-inicial{background:#dbeafe;color:#1e40af}
+.cm-status-problema-solucionado{background:#d0f0e0;color:#276749}
+.cm-status-comunicacion-final{background:#c7d2fe;color:#3730a3}
+.cm-status-produccion{background:#fef3c7;color:#92400e}
+.cm-status-produccion-proceso{background:#fed7aa;color:#9a3412}
+.cm-sent-positive{color:#276749}.cm-sent-negative{color:#9b1c1c}.cm-sent-neutral{color:#888}
+.cm-action-flag{background:#fde8e8;color:#e05050;border-radius:10px;padding:1px 8px;font-size:10px;font-weight:700}
+.cm-select{padding:3px 6px;border:1px solid #ddd;border-radius:6px;font-size:11px;background:#fff;cursor:pointer;outline:none;font-family:inherit}
+.cm-select:focus{border-color:#e7b141}
+.cm-bulk-bar{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#f5f3ef;border-radius:10px;margin-bottom:16px;font-size:12px;font-weight:600;color:#585757}
+.cm-bulk-bar select{padding:3px 8px;border:1px solid #ddd;border-radius:6px;font-size:11px;background:#fff}
+.cm-checkbox{width:15px;height:15px;cursor:pointer;accent-color:#e7b141}
+.cm-empty{text-align:center;padding:50px 20px;color:#bbb;font-size:14px}
+.cm-sync-progress{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#888;font-weight:600}
+
+/* ── LEGEND ── */
+.legend{display:flex;gap:14px;padding:0 0 20px;font-size:12px;flex-wrap:wrap;align-items:center;color:#888}
+.legend-item{display:flex;align-items:center;gap:5px}
+.legend-dot{width:10px;height:10px;border-radius:3px}
+
+/* ── EMPTY ── */
+.empty{text-align:center;padding:60px 20px;color:#ccc}
+.empty .icon{font-size:48px;margin-bottom:12px}
+
+/* ── FOOTER ── */
+footer{text-align:center;padding:20px;color:#ccc;font-size:11px;border-top:1px solid #ede8e0;margin-top:8px;background:#fff}
+
+/* ── CARGA DRIVE / ARCHIVO ── */
+#dash-loader{display:none;position:fixed;inset:0;background:rgba(255,251,242,.96);z-index:2000;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.loader-spin{width:48px;height:48px;border:4px solid #ede8e0;border-top-color:#e7b141;border-radius:50%;animation:dspin .8s linear infinite}
+@keyframes dspin{to{transform:rotate(360deg)}}
+.loader-txt{font-size:14px;color:#888;font-weight:600}
+.loader-sub{font-size:12px;color:#bbb}
+/* botón de subida en el header */
+.upload-data-btn{display:inline-flex;align-items:center;gap:5px;background:#f5f3ef;border:1.5px solid #ede8e0;color:#888;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
+.upload-data-btn:hover{background:#fff8e8;border-color:#e7b141;color:#e7b141}
+.upload-data-btn input{display:none}
+/* banner de fuente de datos */
+#data-source-banner{display:none;position:fixed;bottom:0;left:0;right:0;background:#23282d;color:#fff;font-size:12px;padding:8px 20px;z-index:150;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#data-source-banner.hidden{display:none!important}
+.dsb-close{background:none;border:none;color:#aaa;font-size:16px;cursor:pointer;padding:0 4px;line-height:1}
+.dsb-close:hover{color:#fff}
+</style>
+</head>
+<body>
+
+<!-- Loader mientras se descarga desde Drive -->
+<div id="dash-loader">
+  <div class="loader-spin"></div>
+  <p class="loader-txt" id="loader-txt">Cargando datos…</p>
+  <p class="loader-sub">Conectando con Monday…</p>
+</div>
+
+<header>
+  <a href="#" onclick="navTo('home');return false" style="display:inline-flex;align-items:center;text-decoration:none;cursor:pointer">
+    <img src="https://schoolers.io/wp-content/uploads/2023/02/logo-schoolers.png"
+         alt="Schoolers" class="logo-img"
+         onerror="this.style.display='none';document.getElementById('logo-fallback').style.display='inline-flex'">
+    <span id="logo-fallback" class="logo-fallback" style="display:none">sch<span class="dot">ô</span>olers<span class="io">.io</span></span>
+  </a>
+  <div class="header-divider"></div>
+  <div class="header-subtitle">Encuestas de satisfacción</div>
+  <nav class="breadcrumb" id="breadcrumb"></nav>
+  <div class="meta-bar" id="meta-bar"></div>
+  <div class="global-filter" id="global-filter-wrap" style="display:none">
+    <label>Empresa:</label>
+    <select id="global-company-filter" onchange="applyCompanyFilter()">
+      <option value="">Todas las empresas</option>
+    </select>
+  </div>
+  <button class="cm-nav-btn" onclick="openCommentManagement()" title="Gestión de comentarios de alumnos">📋 Gestión de comentarios <span class="cm-pending-badge" id="cm-pending-badge" style="display:none">0</span></button>
+  <button class="upload-data-btn" onclick="loadFromMonday()" title="Recargar datos en tiempo real desde Monday">🔄 Actualizar desde Monday</button>
+</header>
+
+<!-- VIEW: HOME (cursos) -->
+<div class="view active" id="view-home">
+  <div class="page-title">Panel de encuestas</div>
+  <div class="page-subtitle">Resultados de satisfacción por curso y grupo formativo</div>
+
+  <!-- Tabla resumen de todos los cursos -->
+  <div class="summary-block">
+    <div class="summary-block-title">📋 Resumen global <span class="pill">todos los cursos</span></div>
+    <div class="summary-filter-bar">
+      <input type="text" id="summary-search" placeholder="🔍 Filtrar por curso..." oninput="onSummarySearch()" autocomplete="off">
+      <button id="summary-active-btn" class="summary-active-btn" onclick="onSummaryActiveToggle()" title="Mostrar solo cursos en curso">En curso</button>
+    </div>
+    <div class="table-wrap">
+      <table class="sum-table" id="summary-table"></table>
+    </div>
+  </div>
+
+  <div class="legend">
+    <strong>Satisfacción:</strong>
+    <span class="legend-item"><span class="legend-dot" style="background:#0e6b2f"></span> ≥ 95% Excelente</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#7dcea0"></span> 90–94.9% Bueno</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#e7a041"></span> &lt; 90% A mejorar</span>
+  </div>
+  <div class="cards-grid" id="courses-grid"></div>
+</div>
+
+<!-- VIEW: COURSE (grupos) -->
+<div class="view" id="view-course">
+  <button class="back-btn" onclick="navTo('home')">← Volver al inicio</button>
+  <div class="page-title" id="course-title"></div>
+  <div class="page-subtitle" id="course-subtitle"></div>
+  <div class="course-detail-panel" id="course-detail-panel"></div>
+  <div class="course-groups-label" id="course-groups-label"></div>
+  <div class="cards-grid" id="groups-grid"></div>
+</div>
+
+<!-- VIEW: GROUP (detalle) -->
+<div class="view" id="view-group">
+  <button class="back-btn" id="group-back-btn" onclick="navTo('course')">← Volver al curso</button>
+  <div id="group-detail"></div>
+</div>
+
+<!-- VIEW: MODULE DETAIL -->
+<div class="view" id="view-module">
+  <button class="back-btn" id="module-back-btn" onclick="navTo('course')">← Volver al curso</button>
+  <div id="module-detail"></div>
+</div>
+
+<!-- VIEW: GESTIÓN DE COMENTARIOS -->
+<div class="view" id="view-comments">
+  <button class="back-btn" onclick="navTo('home')">← Volver al inicio</button>
+  <div class="page-title">Gestión de comentarios</div>
+  <div class="page-subtitle">Seguimiento y asignación de acciones sobre comentarios de alumnos</div>
+
+  <div class="cm-kpis" id="cm-kpis"></div>
+
+  <div id="cm-low-score-banner" style="display:none;margin:0 0 12px 0;background:#fff5f0;border:1px solid #f5c6a0;border-left:4px solid #e07020;border-radius:8px;padding:10px 16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="cmToggleLowScoreDetail()">
+      <span style="font-weight:700;color:#c05010;font-size:13px">⚠️ <span id="cm-low-score-count">0</span> comentario(s) con puntuación por debajo del 80%</span>
+      <span style="font-size:11px;color:#888" id="cm-low-score-toggle-lbl">▼ Ver detalles</span>
+    </div>
+    <div id="cm-low-score-detail" style="display:none;margin-top:10px;max-height:280px;overflow-y:auto"></div>
+  </div>
+
+  <div class="cm-filters-bar" id="cm-filters-bar">
+    <select id="cm-f-curso" onchange="cmApplyFilters()">
+      <option value="">Todos los cursos</option>
+    </select>
+    <select id="cm-f-estado" onchange="cmApplyFilters()">
+      <option value="">Todos los estados</option>
+      <option value="Nuevo">Nuevo</option>
+      <option value="Leído">Leído</option>
+      <option value="Comunicación inicial">Comunicación inicial</option>
+      <option value="Problema solucionado">Problema solucionado</option>
+      <option value="Comunicación final">Comunicación final</option>
+      <option value="Sugerencia mejora curso - Producción">Sugerencia mejora curso - Producción</option>
+      <option value="En proceso - Producción">En proceso - Producción</option>
+    </select>
+    <select id="cm-f-sentimiento" onchange="cmApplyFilters()">
+      <option value="">Todo sentimiento</option>
+      <option value="Positivo">Positivo</option>
+      <option value="Neutro">Neutro</option>
+      <option value="Negativo">Negativo</option>
+    </select>
+    <select id="cm-f-responsable" onchange="cmApplyFilters()">
+      <option value="">Todos los responsables</option>
+      <option value="__sin__">Sin asignar</option>
+    </select>
+    <select id="cm-f-accion" onchange="cmApplyFilters()">
+      <option value="">Req. acción: todos</option>
+      <option value="si">Requiere acción</option>
+      <option value="no">No requiere</option>
+    </select>
+    <input type="text" id="cm-f-keyword" placeholder="Buscar por texto..." style="flex:1;min-width:140px" oninput="cmApplyFilters()">
+    <button id="cm-btn-sin-valor" class="cm-btn secondary" onclick="cmToggleSinValor()">Filtro comentarios sin valor</button>
+    <button class="cm-btn" onclick="cmLoadAndRender()">🔄 Actualizar</button>
+    <button class="cm-btn secondary" onclick="cmSyncNewComments()">⬆ Sincronizar nuevos</button>
+    <button class="cm-btn secondary" onclick="cmReclassify()">🔄 Reclasificar</button>
+    <span class="cm-sync-progress" id="cm-sync-progress" style="display:none"></span>
+  </div>
+
+  <div class="cm-bulk-bar" id="cm-bulk-bar" style="display:none">
+    <span id="cm-bulk-count">0 seleccionados</span>
+    <select id="cm-bulk-estado">
+      <option value="">Cambiar estado a...</option>
+      <option value="Nuevo">Nuevo</option>
+      <option value="Leído">Leído</option>
+      <option value="Comunicación inicial">Comunicación inicial</option>
+      <option value="Problema solucionado">Problema solucionado</option>
+      <option value="Comunicación final">Comunicación final</option>
+      <option value="Sugerencia mejora curso - Producción">Sugerencia mejora curso - Producción</option>
+      <option value="En proceso - Producción">En proceso - Producción</option>
+    </select>
+    <button class="cm-btn" onclick="cmBulkSetEstado()" style="background:#e7b141;color:#fff;padding:6px 16px;border-radius:8px;font-weight:700;box-shadow:0 2px 6px rgba(231,177,65,.3)">Aplicar estado</button>
+    <select id="cm-bulk-responsable"></select>
+    <button class="cm-btn" onclick="cmBulkAssign()" style="background:#e7b141;color:#fff;padding:6px 16px;border-radius:8px;font-weight:700;box-shadow:0 2px 6px rgba(231,177,65,.3)">Asignar</button>
+  </div>
+
+  <div class="cm-table-wrap">
+    <div class="table-wrap">
+      <table class="cm-table" id="cm-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" class="cm-checkbox" onchange="cmToggleAll(this)"></th>
+            <th class="sortable" onclick="cmSort('estado')">Estado</th>
+            <th class="sortable" onclick="cmSort('modulo')">Módulo</th>
+            <th class="sortable" onclick="cmSort('alumno')">Alumno</th>
+            <th class="sortable" onclick="cmSort('comentario')">Comentario</th>
+            <th class="sortable" onclick="cmSort('sentimiento')">Sentimiento</th>
+            <th class="sortable" onclick="cmSort('fecha')">Fecha</th>
+            <th class="sortable" onclick="cmSort('requiere_accion')">Req. acción</th>
+            <th>Acción a realizar</th>
+            <th class="sortable" onclick="cmSort('responsable')">Responsable</th>
+            <th class="sortable" onclick="cmSort('curso')">Curso</th>
+            <th class="sortable" onclick="cmSort('grupo')">Grupo</th>
+          </tr>
+        </thead>
+        <tbody id="cm-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer id="footer"></footer>
+
+<!-- Banner fuente de datos -->
+<div id="data-source-banner" class="hidden">
+  <span class="dsb-msg"></span>
+  <button class="dsb-close" onclick="this.parentElement.classList.add('hidden')" title="Cerrar">✕</button>
+</div>
+
+<!-- ── ALERTA COMENTARIOS NEGATIVOS ── -->
+<button id="neg-alert-badge" onclick="openNegModal()">
+  ⚠️ Comentarios negativos <span class="neg-count" id="neg-count">0</span>
+</button>
+
+<div id="neg-modal-overlay" onclick="if(event.target===this)closeNegModal()">
+  <div class="neg-modal">
+    <div class="neg-modal-header">
+      <h3>⚠️ Comentarios negativos — pendientes de revisión</h3>
+      <div class="neg-modal-actions">
+        <button class="neg-mark-all-btn" onclick="reviewAllAlerts()">✓ Marcar todos como revisados</button>
+        <button class="neg-close-btn" onclick="closeNegModal()">✕</button>
+      </div>
+    </div>
+    <div id="neg-modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA (puede ser reemplazada al cargar desde Drive o archivo) ──
+let DATA = {};
+// ── STATE ──
+let currentCourse  = null;
+let currentGroup   = null;
+let currentModule  = null;
+let sortCol = 'global_pct';
+let sortDir = -1; // -1 = desc (mayor primero), 1 = asc
+let courseSortCol = 'global';
+let courseSortDir = -1;
+let currentCourseModules = [];
+let homeSortCol = 'avg';
+let homeSortDir = -1;
+let _activeCompanyFilter = "";
+let _studentCompanyMap = {};  // "curso||grupo||alumno" -> empresa
+
+// ── TOOLTIPS ──
+const TIPS = {
+  global:   'Media de formador/a, contenido y formato (escala 1–4 → %). En módulos con varios formadores, el contenido y formato corresponden al primer formador evaluado del bloque.',
+  n:        'Número de evaluaciones enviadas por los alumnos/as (en módulos con varios formadores, cada alumno/a evalúa a cada formador por separado).',
+  trainer:  'Valoración media que los alumnos/as dieron al formador/a (escala 1 «Lo cambiaría» a 4 «Me ha encantado», convertida a %).',
+  content:  'Valoración media del contenido del módulo (escala 1 «Lo cambiaría» a 4 «Me ha encantado», convertida a %).',
+  format:   'Valoración media del formato y la metodología del módulo (escala 1–4 → %).',
+  comments: 'Número de comentarios escritos por los alumnos/as en este módulo.',
+  mods_r:   'Número de módulos distintos impartidos en este curso.',
+  n_r:      'Número de evaluaciones recibidas por este formador/a en el curso.',
+};
+function tip(label, key) {
+  const desc = TIPS[key] || '';
+  return `<span data-tip="${desc}">${label} <span class="tip-icon">ⓘ</span></span>`;
+}
+
+// Gestor global de tooltips (usa position:fixed para no verse afectado por overflow)
+(function() {
+  const el = document.createElement('div');
+  el.id = '_global_tip';
+  document.body.appendChild(el);
+  let hideTimer;
+  document.addEventListener('mouseover', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) { clearTimeout(hideTimer); hideTimer = setTimeout(() => el.style.display='none', 80); return; }
+    clearTimeout(hideTimer);
+    el.textContent = t.dataset.tip;
+    el.style.display = 'block';
+    const r = t.getBoundingClientRect();
+    const tw = el.offsetWidth, th = el.offsetHeight;
+    let left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
+    let top = r.top - th - 10;
+    if (top < 8) top = r.bottom + 6;
+    el.style.left = left + 'px';
+    el.style.top  = top  + 'px';
+  });
+  document.addEventListener('mouseout', e => {
+    if (!e.target.closest('[data-tip]')) return;
+    hideTimer = setTimeout(() => el.style.display='none', 80);
+  });
+})();
+
+// ── UTILS ──
+function scoreClass(pct) {
+  if (pct === null || pct === undefined) return { text: 'gray', bg: 'bg-gray' };
+  if (pct >= 95) return { text: 'green', bg: 'bg-green' };
+  if (pct >= 90) return { text: 'amber', bg: 'bg-amber' };
+  return { text: 'red', bg: 'bg-red' };
+}
+
+function scoreColor(pct) {
+  if (pct === null || pct === undefined) return '#aaa';
+  if (pct >= 95) return '#1a5c2e';   // verde fuerte
+  if (pct >= 90) return '#2e7d42';   // verde flojo
+  return '#b36b00';                  // amarillo-naranja
+}
+
+// Color de barra con gradiente continuo según puntuación
+function barColor(pct) {
+  if (pct === null || pct === undefined) return '#ddd';
+  if (pct >= 95) return '#0e6b2f';   // verde intenso  → Excelente
+  if (pct >= 90) return '#7dcea0';   // verde claro    → Bueno
+  if (pct >= 80) return '#e7c441';   // amarillo      → A mejorar (alto)
+  if (pct >= 70) return '#e7a041';   // naranja       → A mejorar (medio)
+  if (pct >= 60) return '#e07b39';   // naranja oscuro → A mejorar (bajo)
+  return '#e05050';                  // rojo          → A mejorar (crítico)
+}
+
+function badge(pct) {
+  if (pct === null || pct === undefined) return '<span class="badge bg-gray gray">–</span>';
+  const { bg, text } = scoreClass(pct);
+  return `<span class="badge ${bg} ${text}">${pct.toFixed(1)}%</span>`;
+}
+
+function bar(pct, color) {
+  if (pct === null || pct === undefined)
+    return '<div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:0"></div></div><span class="bar-lbl gray">–</span></div>';
+  return `<div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div><span class="bar-lbl">${pct.toFixed(1)}%</span></div>`;
+}
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ── BREADCRUMB ──
+function renderBreadcrumb() {
+  const bc = document.getElementById('breadcrumb');
+  const parts = [{ label: 'Inicio', view: 'home' }];
+  if (currentCourse) parts.push({ label: currentCourse, view: 'course' });
+  if (currentGroup && !currentModule)  parts.push({ label: currentGroup, view: 'group' });
+  if (currentModule && !currentGroup) {
+    const short = currentModule.length > 45 ? currentModule.substring(0,45)+'…' : currentModule;
+    parts.push({ label: short, view: 'module' });
+  }
+  bc.innerHTML = parts.map((p, i) => {
+    const isLast = i === parts.length - 1;
+    const sep    = i > 0 ? '<span class="sep">›</span>' : '';
+    return `${sep}<button class="crumb${isLast?' active':''}" onclick="navTo('${p.view}')">${p.label}</button>`;
+  }).join('');
+}
+
+// ── FILTRO GLOBAL POR EMPRESA ──
+function _companyMatch(act) {
+  if (!_activeCompanyFilter) return true;
+  if (!act.companies) return false;
+  if (act.companies.has) return act.companies.has(_activeCompanyFilter);          // Set (carga Monday)
+  if (Array.isArray(act.companies)) return act.companies.includes(_activeCompanyFilter); // Array (JSON incrustado)
+  return false;
+}
+
+// ── COMENTARIOS SIN VALOR ──
+function isTrivialComment(text) {
+  const t = (text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!t) return true;
+  if (t.length <= 2) return true;
+  // Eliminar puntuación final antes de comparar ("Gracias." → "gracias")
+  const tClean = t.replace(/[.,!?;:]+$/, '').trim();
+  const trivials = new Set([
+    'no','nada','.','no.','-',',',',.','.,',':',
+    'ninguno','ninguna',
+    'no tengo comentarios','no tengo ningún comentario','no tengo ningun comentario',
+    'gracias','muchas gracias',
+    'no gracias','no, gracias',
+  ]);
+  return trivials.has(t) || trivials.has(tClean);
+}
+
+function populateCompanyFilter() {
+  const sel = document.getElementById('global-company-filter');
+  const wrap = document.getElementById('global-filter-wrap');
+  if (!sel || !DATA || !DATA.companies || !DATA.companies.length) {
+    if (wrap) wrap.style.display = 'none';
+    return;
+  }
+  sel.innerHTML = '<option value="">Todas las empresas</option>' +
+    DATA.companies.map(c => `<option value="${c.replace(/"/g,'&quot;')}">${c}</option>`).join('');
+  wrap.style.display = 'flex';
+  if (_activeCompanyFilter) sel.value = _activeCompanyFilter;
+}
+
+function applyCompanyFilter() {
+  const sel = document.getElementById('global-company-filter');
+  _activeCompanyFilter = sel ? sel.value : "";
+  sel.classList.toggle('active-filter', !!_activeCompanyFilter);
+  // Re-renderizar la vista actual
+  if (document.getElementById('view-comments').classList.contains('active')) {
+    cmApplyFilters();
+  } else if (currentModule) {
+    renderModuleDetail(currentCourse, currentModule);
+  } else if (currentGroup) {
+    renderGroup(currentCourse, currentGroup);
+  } else if (currentCourse) {
+    renderCourse(currentCourse);
+  } else {
+    renderHome();
+  }
+}
+
+function navTo(view) {
+  if (view === 'home')     { currentCourse = null; currentGroup = null; currentModule = null; renderHome(); }
+  if (view === 'course')   { currentGroup  = null; currentModule = null; renderCourse(currentCourse); }
+  if (view === 'group')    { currentModule = null; renderGroup(currentCourse, currentGroup); }
+  if (view === 'module')   { renderModuleDetail(currentCourse, currentModule); }
+  if (view === 'comments') { openCommentManagement(); return; }
+}
+
+// ── CATEGORÍAS DE CURSO ──
+function getCourseCategory(cn) {
+  const n = cn.toLowerCase().trim();
+  if (n.includes('housekeeping')) return 'Housekeeping';
+  if (n.includes('revenue') || n.includes('comercial') || n.includes('marketing')) return 'Revenue, Comercial y Marketing';
+  if (n.includes('dirección hotelera') || n.includes('global hospitality')) return 'Dirección Hotelera';
+  if (n.includes('liderazgo') || n.includes('sostenibilidad') || n.includes('esg')) return 'Liderazgo';
+  if (n.includes('inglés') || n.includes('ingles') || n.includes('alemán') || n.includes('aleman') || n.includes('idioma')) return 'Idiomas';
+  return 'Otros';
+}
+
+// ── HOME SUMMARY TABLE ──
+let homeSummaryData = [];
+let homeSummarySearch = '';
+let homeSummaryActiveOnly = false;
+
+// Devuelve true si el grupo tiene fecha de inicio y fin y hoy cae dentro del rango
+function isGroupCurrentlyActive(group) {
+  const parse = (s) => {
+    if (!s) return null;
+    const [d, m, y] = s.split('/');
+    return new Date(+y, +m - 1, +d);
+  };
+  const start = parse(group.start_date);
+  const end   = parse(group.end_date);
+  if (!start || !end) return false;
+  const today = new Date(); today.setHours(0,0,0,0);
+  return start <= today && today <= end;
+}
+
+function buildHomeSummaryData() {
+  return Object.entries(DATA.courses).filter(([cn, groups]) => {
+    if (cn.trim().toLowerCase() === 'sin curso') return false;
+    if (!_activeCompanyFilter) return true;
+    return Object.values(groups).some(g => g.activities.some(_companyMatch));
+  }).map(([cn, groups]) => {
+    const gList    = Object.values(groups);
+    const allStats = gList.flatMap(g => g.activities).filter(_companyMatch);
+    const scored   = allStats.filter(a => a.global_pct !== null);
+    const avg      = scored.length ? scored.reduce((s,a)=>s+a.global_pct,0)/scored.length : null;
+    const nGroups   = _activeCompanyFilter
+      ? gList.filter(g => g.activities.some(_companyMatch)).length
+      : gList.length;
+    // nAlumnos = alumnos únicos por grupo (n_total), sumado entre grupos
+    const nAlumnos  = _activeCompanyFilter
+      ? gList.filter(g => g.activities.some(_companyMatch)).reduce((s,g) => s + g.n_total, 0)
+      : gList.reduce((s,g) => s + g.n_total, 0);
+    // nResp = total de encuestas respondidas (suma de n por módulo, sin contar formadores secundarios)
+    const nResp     = _activeCompanyFilter
+      ? allStats.filter(a => a.n > 0 && a.n_count !== false).reduce((s,a) => s + a.n, 0)
+      : gList.flatMap(g => g.activities).filter(a => a.n_count !== false && a.n > 0).reduce((s,a) => s + a.n, 0);
+    const rawDates = gList.map(g=>g.last_survey_date).filter(Boolean);
+    let lastDateMs = 0;
+    let lastDateLabel = '–';
+    if (rawDates.length) {
+      const parsed = rawDates.map(d => { const p=d.split('/'); return new Date(+p[2],+p[1]-1,+p[0]); });
+      const maxD   = new Date(Math.max(...parsed));
+      lastDateMs    = maxD.getTime();
+      lastDateLabel = maxD.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'});
+    }
+    const activeGList = _activeCompanyFilter
+      ? gList.filter(g => g.activities.some(_companyMatch))
+      : gList;
+    const hasActiveGroup = activeGList.some(isGroupCurrentlyActive);
+    return { cn, nGroups, nAlumnos, nResp, avg, lastDateMs, lastDateLabel, hasActiveGroup };
+  });
+}
+
+function renderSummaryTable() {
+  const tbl = document.getElementById('summary-table');
+  if (!homeSummaryData.length) { tbl.innerHTML = ''; return; }
+
+  const colDefs = [
+    { label: 'Curso',             col: 'name',    sortable: true },
+    { label: 'Grupos',            col: 'groups',  sortable: true },
+    { label: 'Alumnos',          col: 'alumnos', sortable: true },
+    { label: 'Respuestas',        col: 'resp',    sortable: true },
+    { label: 'Satisfacción media',col: 'avg',     sortable: true },
+    { label: 'Última encuesta',   col: 'date',    sortable: true },
+  ];
+
+  const fieldMap = { name: 'cn', groups: 'nGroups', alumnos: 'nAlumnos', resp: 'nResp', avg: 'avg', date: 'lastDateMs' };
+
+  // Filtrar por búsqueda y/o "en curso"
+  const q = homeSummarySearch.trim().toLowerCase();
+  const filtered = homeSummaryData.filter(d => {
+    if (homeSummaryActiveOnly && !d.hasActiveGroup) return false;
+    if (q && !d.cn.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    const field = fieldMap[homeSortCol] || 'avg';
+    const va = a[field] ?? (typeof a[field] === 'string' ? '' : -Infinity);
+    const vb = b[field] ?? (typeof b[field] === 'string' ? '' : -Infinity);
+    if (typeof va === 'string') return homeSortDir * va.localeCompare(vb);
+    return homeSortDir * (va > vb ? -1 : va < vb ? 1 : 0);
+  });
+
+  const theadHtml = colDefs.map(h => {
+    const isActive = homeSortCol === h.col;
+    const cls = ['sortable', isActive ? (homeSortDir===-1?'sort-desc':'sort-asc') : ''].filter(Boolean).join(' ');
+    return `<th class="${cls}" onclick="onHomeSortHeader('${h.col}')">${h.label}</th>`;
+  }).join('');
+
+  const tbodyHtml = sorted.length ? sorted.map(d => {
+    const {bg, text} = scoreClass(d.avg);
+    const activeBadge = d.hasActiveGroup ? `<span class="active-badge">En curso</span>` : '';
+    const rowCls = d.hasActiveGroup ? ' class="active-row"' : '';
+    return `<tr${rowCls}>
+      <td><span class="course-link" onclick="openCourse('${encodeURIComponent(d.cn)}')">${d.cn}</span>${activeBadge}</td>
+      <td class="center">${d.nGroups}</td>
+      <td class="center">${d.nAlumnos}</td>
+      <td class="center">${d.nResp}</td>
+      <td>${d.avg!==null?`<span class="badge ${bg} ${text}">${d.avg.toFixed(1)}%</span>`:'<span class="badge bg-gray gray">–</span>'}</td>
+      <td><span class="date-chip">📅 ${d.lastDateLabel}</span></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="6" style="text-align:center;padding:20px;color:#aaa;">Sin resultados para "<strong>${q}</strong>"</td></tr>`;
+
+  tbl.innerHTML = `<thead><tr>${theadHtml}</tr></thead><tbody>${tbodyHtml}</tbody>`;
+}
+
+function onHomeSortHeader(col) {
+  if (homeSortCol === col) { homeSortDir = -homeSortDir; }
+  else { homeSortCol = col; homeSortDir = col === 'name' ? 1 : -1; }
+  renderSummaryTable();
+}
+
+function onSummarySearch() {
+  homeSummarySearch = document.getElementById('summary-search').value;
+  renderSummaryTable();
+}
+
+function onSummaryActiveToggle() {
+  homeSummaryActiveOnly = !homeSummaryActiveOnly;
+  const btn = document.getElementById('summary-active-btn');
+  if (btn) btn.classList.toggle('on', homeSummaryActiveOnly);
+  renderSummaryTable();
+}
+
+// ── HOME ──
+function renderHome() {
+  currentCourse = null; currentGroup = null;
+  renderBreadcrumb();
+
+  const entries = Object.entries(DATA.courses);
+
+  // ── Tabla resumen ──
+  homeSummaryData = buildHomeSummaryData();
+  renderSummaryTable();
+
+  // ── Cards de cursos ──
+  const grid = document.getElementById('courses-grid');
+  if (!entries.length) {
+    grid.innerHTML = '<div class="empty"><div class="icon">📭</div><p>No hay archivos Excel en la carpeta <strong>excels/</strong></p></div>';
+    showView('view-home'); return;
+  }
+  // Filtrar "Sin curso" y por empresa activa
+  const filteredEntries = entries.filter(([cn, groups]) => {
+    if (cn.trim().toLowerCase() === 'sin curso') return false;
+    if (!_activeCompanyFilter) return true;
+    return Object.values(groups).some(g => g.activities.some(_companyMatch));
+  });
+  function makeCourseCard(cn, groups) {
+    const gList      = Object.values(groups);
+    const allStats   = gList.flatMap(g => g.activities).filter(_companyMatch);
+    const scored     = allStats.filter(a => a.global_pct !== null);
+    const avg        = scored.length ? scored.reduce((s,a)=>s+a.global_pct,0)/scored.length : null;
+    const nGroups    = Object.keys(groups).length;
+    const nAlumnos   = gList.reduce((s,g) => s + g.n_total, 0);
+    const nResp      = allStats.filter(a => a.n_count !== false && a.n > 0).reduce((s,a) => s + a.n, 0);
+    const {text}     = scoreClass(avg);
+    const activeGListCard = _activeCompanyFilter
+      ? gList.filter(g => g.activities.some(_companyMatch))
+      : gList;
+    const hasActive  = activeGListCard.some(isGroupCurrentlyActive);
+    const cardCls    = hasActive ? 'card active-course' : 'card';
+    const activePill = hasActive ? `<span class="card-active-badge">En curso</span>` : '';
+    return `<div class="${cardCls}" onclick="openCourse('${encodeURIComponent(cn)}')">
+      <div class="card-title">${cn}${activePill}</div>
+      <div class="card-meta">${nGroups} grupo${nGroups!==1?'s':''} · ${nAlumnos} alumnos · ${nResp} respuestas</div>
+      <div class="card-kpis">
+        <div class="kpi-chip"><span class="val ${text}">${avg!==null?avg.toFixed(1)+'%':'–'}</span><span class="lbl">Satisfacción</span></div>
+        <div class="kpi-chip"><span class="val">${nGroups}</span><span class="lbl">Grupos</span></div>
+        <div class="kpi-chip"><span class="val">${nAlumnos}</span><span class="lbl">Alumnos</span></div>
+        <div class="kpi-chip"><span class="val">${nResp}</span><span class="lbl">Respuestas</span></div>
+      </div>
+    </div>`;
+  }
+  const CAT_ORDER = ['Housekeeping','Revenue, Comercial y Marketing','Dirección Hotelera','Liderazgo','Idiomas','Otros'];
+  const byCat = {};
+  CAT_ORDER.forEach(c => byCat[c] = []);
+  filteredEntries.forEach(([cn, groups]) => {
+    const cat = getCourseCategory(cn);
+    if (!byCat[cat]) byCat[cat] = [];
+    byCat[cat].push([cn, groups]);
+  });
+  grid.innerHTML = CAT_ORDER.filter(cat => byCat[cat].length > 0).map(cat => `
+    <div class="cat-section">
+      <div class="cat-header">${cat}</div>
+      <div class="cat-grid">${byCat[cat].map(([cn, groups]) => makeCourseCard(cn, groups)).join('')}</div>
+    </div>`).join('');
+  showView('view-home');
+}
+
+function openCourse(enc) {
+  currentCourse = decodeURIComponent(enc);
+  renderCourse(currentCourse);
+}
+
+// ── COURSE ──
+function buildCourseModules(gList) {
+  const moduleMap = {};
+  const moduleOrder = [];
+  gList.forEach(g => {
+    g.activities.filter(_companyMatch).forEach(a => {
+      const key = a.module;
+      if (!moduleMap[key]) {
+        moduleMap[key] = {
+          module: key,
+          egh_parte: a.egh_parte || null,
+          t_sum: 0, t_n: 0,
+          c_sum: 0, c_n: 0,
+          f_sum: 0, f_n: 0,
+          n: 0, trainerMap: {}, trainerOrder: [], comments: []
+        };
+        moduleOrder.push(key);
+      }
+      const m = moduleMap[key];
+      if (a.trainer_pct !== null) {
+        m.t_sum += a.trainer_pct * a.n; m.t_n += a.n;
+        if (a.n_count !== false) m.n += a.n;
+        // Guardar detalle por formador — soporta nombres combinados ("A / B") de datos antiguos
+        // Usa media simple (no ponderada por n) para que formadores secundarios (n=0) tengan score correcto
+        const tNames = (a.trainer && a.trainer !== 'Formador/a')
+          ? a.trainer.split(' / ').map(s => s.trim()).filter(Boolean)
+          : [];
+        for (const tName of tNames) {
+          if (!m.trainerMap[tName]) {
+            m.trainerMap[tName] = { scores: [] };
+            m.trainerOrder.push(tName);
+          }
+          m.trainerMap[tName].scores.push(a.trainer_pct);
+        }
+      }
+      if (a.content_pct !== null) { m.c_sum += a.content_pct * a.n; m.c_n += a.n; }
+      if (a.format_pct  !== null) { m.f_sum += a.format_pct  * a.n; m.f_n += a.n; }
+      if (a.comments && a.comments.length) m.comments.push(...a.comments);
+    });
+  });
+  return moduleOrder.map(key => {
+    const m = moduleMap[key];
+    const cAvg = m.c_n > 0 ? Math.round(m.c_sum / m.c_n * 10) / 10 : null;
+    const fAvg = m.f_n > 0 ? Math.round(m.f_sum / m.f_n * 10) / 10 : null;
+    const trainerDetails = m.trainerOrder.map(name => {
+      const sc = m.trainerMap[name].scores;
+      const avg = sc.length > 0 ? Math.round(sc.reduce((s,v)=>s+v,0)/sc.length * 10) / 10 : null;
+      return { name, pct: avg };
+    });
+    // Media de las puntuaciones individuales de cada formador (coherente con las barras)
+    const tScores = trainerDetails.map(t => t.pct).filter(v => v !== null);
+    const tAvg = tScores.length > 0
+      ? Math.round(tScores.reduce((s,v)=>s+v,0)/tScores.length * 10) / 10
+      : (m.t_n > 0 ? Math.round(m.t_sum / m.t_n * 10) / 10 : null);
+    const avail = [tAvg, cAvg, fAvg].filter(v => v !== null);
+    return {
+      module:         m.module,
+      egh_parte:      m.egh_parte,
+      n:              m.n,
+      trainers:       m.trainerOrder.join(', ') || '–',
+      trainerDetails: trainerDetails,
+      trainer_pct:    tAvg,
+      content_pct:    cAvg,
+      format_pct:     fAvg,
+      global_pct:     avail.length ? Math.round(avail.reduce((s,v)=>s+v,0)/avail.length * 10) / 10 : null,
+      comments:       m.comments,
+    };
+  });
+}
+
+// Ordenación natural: compara segmentos numéricos como números (1.2 < 1.10)
+function naturalCompare(a, b) {
+  const re = /(\d+)|(\D+)/g;
+  const pa = String(a).match(re) || [];
+  const pb = String(b).match(re) || [];
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if (i >= pa.length) return -1;
+    if (i >= pb.length) return 1;
+    const na = parseInt(pa[i], 10);
+    const nb = parseInt(pb[i], 10);
+    if (!isNaN(na) && !isNaN(nb)) { if (na !== nb) return na - nb; }
+    else { const c = pa[i].localeCompare(pb[i], 'es'); if (c !== 0) return c; }
+  }
+  return 0;
+}
+
+// Ordena módulos poniendo "Módulo N" primero (por número) y el resto al final
+function moduleCompare(a, b) {
+  const ma = /[Mm][oó]dulo\s+(\d+)/i.exec(a);
+  const mb = /[Mm][oó]dulo\s+(\d+)/i.exec(b);
+  if (ma && mb) return parseInt(ma[1], 10) - parseInt(mb[1], 10);
+  if (ma) return -1;
+  if (mb) return 1;
+  return naturalCompare(a, b);
+}
+
+function eghParteClass(parte) {
+  if (!parte) return '';
+  if (parte.includes('1')) return 'egh-parte-p1';
+  if (parte.includes('2')) return 'egh-parte-p2';
+  if (parte.includes('3')) return 'egh-parte-p3';
+  return '';
+}
+
+function buildModuleRowHtml(a, trainerField, isCourseLvl) {
+  const rowBg = a.global_pct !== null
+    ? (a.global_pct>=90?'#f0fdf4':a.global_pct>=75?'#fffbeb':'#fff5f5') : '';
+  const details = isCourseLvl ? (a.trainerDetails || []) : null;
+  let trainerCell, trainerPctCell;
+  if (details && details.length > 1) {
+    // Múltiples formadores: % medio a la izquierda + barras individuales apiladas a la derecha
+    trainerCell = details.map(t => '<div style="padding:2px 0;line-height:1.6">' + (t.name||'–') + '</div>').join('');
+    const rowH  = details.length * 28;
+    const avgBadge  = '<div style="display:inline-flex;align-items:center;justify-content:center;height:' + rowH + 'px;padding-right:8px;border-right:2px solid #e5e7eb;margin-right:8px">' + badge(a.trainer_pct) + '</div>';
+    const indivBars = '<div style="display:inline-block;vertical-align:middle">' + details.map(t => '<div style="padding:2px 0;line-height:1.6">' + bar(t.pct,'#e7b141') + '</div>').join('') + '</div>';
+    trainerPctCell  = '<div style="display:flex;align-items:center">' + avgBadge + indivBars + '</div>';
+  } else {
+    trainerCell    = isCourseLvl ? (a.trainers||'–') : (a.trainer||'–');
+    trainerPctCell = bar(a.trainer_pct,'#e7b141');
+  }
+  return '<tr style="background:' + rowBg + '">'
+    + '<td class="mod-name"><span class="module-link" onclick="openModule(\'' + encodeURIComponent(a.module) + '\')">' + a.module + '</span></td>'
+    + '<td>' + badge(a.global_pct) + '</td>'
+    + '<td class="center">' + (a.n||'–') + '</td>'
+    + '<td>' + trainerCell + '</td>'
+    + '<td>' + trainerPctCell + '</td>'
+    + '<td>' + bar(a.content_pct,'#4aab6d') + '</td>'
+    + '<td>' + bar(a.format_pct, '#e07b39') + '</td>'
+    + '<td class="center">' + (()=>{const nc=(a.comments||[]).filter(c=>!isTrivialComment(c.text)).length;return nc||'–';})() + '</td>'
+    + '</tr>';
+}
+
+// Orden fijo de partes EGH — siempre Parte 1 → Parte 2 → Parte 3
+const EGH_PARTE_ORDER = ["Parte 1", "Parte 2", "Parte 3"];
+
+function buildModulesWithPartes(sorted, isCourseLvl) {
+  const hasPartes = sorted.some(function(a){ return a.egh_parte; });
+  if (!hasPartes) {
+    return sorted.map(function(a){ return buildModuleRowHtml(a, null, isCourseLvl); }).join('');
+  }
+  // Agrupar por parte con orden fijo (Parte 1 → Parte 2 → Parte 3)
+  const parteGroups = {};
+  sorted.forEach(function(a) {
+    const p = a.egh_parte || '(sin parte)';
+    if (!parteGroups[p]) parteGroups[p] = [];
+    parteGroups[p].push(a);
+  });
+  // Orden fijo: primero las partes conocidas, luego cualquier otra
+  const knownOrder = EGH_PARTE_ORDER.filter(p => parteGroups[p]);
+  const otherOrder = Object.keys(parteGroups).filter(p => !EGH_PARTE_ORDER.includes(p));
+  const parteOrder = knownOrder.concat(otherOrder);
+  const NCOLS = 8;
+  let html = '';
+  parteOrder.forEach(function(p) {
+    const cls = eghParteClass(p);
+    html += '<tr class="egh-parte-row ' + cls + '"><td colspan="' + NCOLS + '">' + p + '</td></tr>';
+    html += parteGroups[p].map(function(a){ return buildModuleRowHtml(a, null, isCourseLvl); }).join('');
+  });
+  return html;
+}
+
+function renderCourseModuleTable() {
+  const colMap = { 'module': 'module', 'global': 'global_pct', 'trainer': 'trainer_pct', 'content': 'content_pct', 'format': 'format_pct', 'n': 'n' };
+  const field  = colMap[courseSortCol] || courseSortCol;
+  const hasPartes = currentCourseModules.some(function(a){ return a.egh_parte; });
+  let sorted;
+  if (hasPartes && courseSortCol === 'module') {
+    // Para EGH con orden por módulo: ordenar dentro de cada parte, con orden fijo de partes
+    const parteGroups = {};
+    currentCourseModules.forEach(function(a) {
+      const p = a.egh_parte || '(sin parte)';
+      if (!parteGroups[p]) parteGroups[p] = [];
+      parteGroups[p].push(a);
+    });
+    const knownOrder = EGH_PARTE_ORDER.filter(p => parteGroups[p]);
+    const otherOrder = Object.keys(parteGroups).filter(p => !EGH_PARTE_ORDER.includes(p));
+    const parteOrder = knownOrder.concat(otherOrder);
+    parteOrder.forEach(function(p) {
+      parteGroups[p].sort(function(a,b){
+        // Orden del Excel si disponible; si no, orden alfanumérico
+        if (a.egh_order != null && b.egh_order != null) return courseSortDir * (a.egh_order - b.egh_order);
+        if (a.egh_order != null) return -1;
+        if (b.egh_order != null) return 1;
+        return courseSortDir * moduleCompare(a.module, b.module);
+      });
+    });
+    sorted = [];
+    parteOrder.forEach(function(p){ sorted = sorted.concat(parteGroups[p]); });
+  } else {
+    sorted = [...currentCourseModules].sort((a, b) => {
+      const va = a[field];
+      const vb = b[field];
+      if (va === null || va === undefined) return 1;
+      if (vb === null || vb === undefined) return -1;
+      if (typeof va === 'string') return courseSortDir * (field === 'module' ? moduleCompare(va, vb) : naturalCompare(va, vb));
+      return courseSortDir * (va > vb ? -1 : va < vb ? 1 : 0);
+    });
+  }
+  const headers = [
+    { label: 'Módulo',                        col: 'module' },
+    { label: tip('Global','global'),           col: 'global' },
+    { label: tip('Resp.','n'),                 col: 'n' },
+    { label: 'Formador/a',                    col: null },
+    { label: tip('% Formador','trainer'),      col: 'trainer' },
+    { label: tip('% Contenido','content'),     col: 'content' },
+    { label: tip('% Formato','format'),        col: 'format' },
+    { label: tip('Coment.','comments'),        col: null },
+  ];
+  const theadHtml = headers.map(h => {
+    if (!h.col) return '<th>' + h.label + '</th>';
+    const isActive = courseSortCol === h.col;
+    const cls = ['sortable', isActive ? (courseSortDir===-1?'sort-desc':'sort-asc') : ''].filter(Boolean).join(' ');
+    return '<th class="' + cls + '" onclick="onCourseSortHeader(\'' + h.col + '\')">' + h.label + '</th>';
+  }).join('');
+  const tbodyHtml = buildModulesWithPartes(sorted, true);
+  const tbl = document.getElementById('course-module-table');
+  if (tbl) tbl.innerHTML = '<thead><tr>' + theadHtml + '</tr></thead><tbody>' + tbodyHtml + '</tbody>';
+}
+
+function onCourseSortHeader(col) {
+  if (courseSortCol === col) { courseSortDir = -courseSortDir; }
+  else { courseSortCol = col; courseSortDir = col === 'module' ? 1 : -1; }
+  renderCourseModuleTable();
+}
+
+// ── COMMENT RENDER HELPER ──
+function renderCommentItem(c) {
+  if (typeof c === 'string') return `<div class="comment-item" data-sentiment="neutral"><div class="comment-text">${c}</div></div>`;
+  const sent  = c.sentiment || 'neutral';
+  const icon  = sent === 'positive' ? '😊' : sent === 'negative' ? '😟' : '😐';
+  const bord  = sent === 'positive' ? '#4aab6d' : sent === 'negative' ? '#e56b4e' : '#a8cfb8';
+  const badge = sent === 'negative'
+    ? ' <span class="neg-badge">⚠️ Atención</span>' : '';
+  const datePart    = c.date    ? `<span class="comment-meta-sep">·</span><span class="comment-date">📅 ${c.date}</span>`       : '';
+  const empresaPart = c.empresa ? `<span class="comment-empresa">${c.empresa}</span>` : '';
+  return `<div class="comment-item" data-sentiment="${sent}" style="border-left-color:${bord}">
+    <div class="comment-meta">${icon} <span class="comment-student">${c.student||'Alumno/a'}</span>${empresaPart}${datePart}${badge}</div>
+    <div class="comment-text">${c.text}</div>
+  </div>`;
+}
+
+function switchCourseTab(name) {
+  ['modules','comments','ranking'].forEach(n => {
+    document.getElementById('ctab-'+n).classList.toggle('active', n===name);
+    document.getElementById('cpanel-'+n).classList.toggle('active', n===name);
+  });
+}
+
+// ── FILTROS DE COMENTARIOS ──
+let _commentFilters = {};
+
+function _applyCommentFilters(panelId) {
+  const f = _commentFilters[panelId] || {kw:'', sentiment:'all', module:''};
+  const panel = document.getElementById(panelId);
+  if (!panel) return;
+  panel.querySelectorAll('.mod-block').forEach(blk => {
+    // 1. Filtro por módulo (a nivel de bloque completo)
+    const modName = blk.dataset.module || '';
+    if (f.module && modName !== f.module) { blk.classList.add('hidden'); return; }
+    // 2. Filtros de sentimiento + palabra clave (a nivel de comment-item)
+    let any = false;
+    blk.querySelectorAll('.comment-item').forEach(el => {
+      const txt  = (el.textContent || '').toLowerCase();
+      const sent = el.dataset.sentiment || 'neutral';
+      const kwOk = !f.kw || txt.includes(f.kw);
+      const sOk  = f.sentiment === 'all' || sent === f.sentiment;
+      el.classList.toggle('hidden', !(kwOk && sOk));
+      if (kwOk && sOk) any = true;
+    });
+    blk.classList.toggle('hidden', !any);
+  });
+}
+
+function filterKeyword(input, panelId) {
+  if (!_commentFilters[panelId]) _commentFilters[panelId] = {kw:'', sentiment:'all', module:''};
+  _commentFilters[panelId].kw = input.value.trim().toLowerCase();
+  _applyCommentFilters(panelId);
+}
+
+function filterSentiment(btn, panelId, sentiment) {
+  if (!_commentFilters[panelId]) _commentFilters[panelId] = {kw:'', sentiment:'all', module:''};
+  _commentFilters[panelId].sentiment = sentiment;
+  btn.closest('.sentiment-filters').querySelectorAll('.sf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  _applyCommentFilters(panelId);
+}
+
+function filterModule(sel, panelId) {
+  if (!_commentFilters[panelId]) _commentFilters[panelId] = {kw:'', sentiment:'all', module:''};
+  _commentFilters[panelId].module = sel.value;
+  _applyCommentFilters(panelId);
+}
+
+// ── TRAINER RANKING ──
+let currentTrainerRanking = [];
+
+function buildTrainerRanking(gList) {
+  const tm = {};
+  gList.forEach(g => {
+    g.activities.filter(_companyMatch).forEach(a => {
+      if (!a.trainer || a.trainer === '–' || a.n === 0 || a.trainer_pct === null) return;
+      // Dividir nombres combinados ("A / B") de datos antiguos en entradas individuales
+      const trainerNames = a.trainer.split(' / ').map(s => s.trim()).filter(Boolean);
+      for (const key of trainerNames) {
+      if (!tm[key]) tm[key] = {
+        trainer: key,
+        t_sum:0, t_n:0,   // formador
+        c_sum:0, c_n:0,   // contenido (solo actividades que lo tienen)
+        f_sum:0, f_n:0,   // formato   (solo actividades que lo tienen)
+        g_sum:0, g_n:0,   // global
+        mods: new Set()
+      };
+      const t = tm[key];
+      t.t_sum += a.trainer_pct * a.n; t.t_n += a.n;
+      if (a.content_pct !== null && a.content_pct !== undefined) { t.c_sum += a.content_pct * a.n; t.c_n += a.n; }
+      if (a.format_pct  !== null && a.format_pct  !== undefined) { t.f_sum += a.format_pct  * a.n; t.f_n += a.n; }
+      t.g_sum += (a.global_pct || 0) * a.n; t.g_n += a.n;
+      t.mods.add(a.module);
+      } // fin for trainerNames
+    });
+  });
+  return Object.values(tm).map(t => ({
+    trainer:     t.trainer,
+    n:           t.t_n,
+    modules:     t.mods.size,
+    trainer_pct: t.t_n > 0 ? Math.round(t.t_sum / t.t_n * 10) / 10 : null,
+    content_pct: t.c_n > 0 ? Math.round(t.c_sum / t.c_n * 10) / 10 : null,
+    format_pct:  t.f_n > 0 ? Math.round(t.f_sum / t.f_n * 10) / 10 : null,
+    global_pct:  t.g_n > 0 ? Math.round(t.g_sum / t.g_n * 10) / 10 : null,
+  })).sort((a, b) => (b.trainer_pct || 0) - (a.trainer_pct || 0));
+}
+
+function renderTrainerRankingPanel() {
+  const tbl = document.getElementById('ranking-table');
+  if (!tbl) return;
+  if (!currentTrainerRanking.length) {
+    tbl.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:30px;color:#ccc">No hay datos de formadores aún</td></tr>';
+    return;
+  }
+  const rows = currentTrainerRanking.map((t, i) => {
+    const rank = i + 1;
+    const cls  = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : 'rank-other';
+    return `<tr>
+      <td class="center"><span class="rank-num ${cls}">${rank}</span></td>
+      <td style="font-weight:700;color:#23282d">${t.trainer}</td>
+      <td class="center">${t.modules}</td>
+      <td class="center">${t.n}</td>
+      <td>${bar(t.trainer_pct, barColor(t.trainer_pct))}</td>
+    </tr>`;
+  }).join('');
+  tbl.innerHTML = `<thead><tr>
+    <th>#</th>
+    <th>Formador/a</th>
+    <th class="center">${tip('Módulos','mods_r')}</th>
+    <th class="center">${tip('Resp.','n_r')}</th>
+    <th>${tip('% Formador/a','trainer')}</th>
+  </tr></thead><tbody>${rows}</tbody>`;
+}
+
+function renderCourse(cn) {
+  currentGroup   = null;
+  courseSortCol  = 'module';
+  courseSortDir  = 1;
+  _commentFilters = {};
+  renderBreadcrumb();
+  document.getElementById('course-title').textContent = cn;
+  const groups  = DATA.courses[cn];
+  const gList   = _activeCompanyFilter
+    ? Object.values(groups).filter(g => g.activities.some(_companyMatch))
+    : Object.values(groups);
+  const nGroups = gList.length;
+  document.getElementById('course-subtitle').textContent =
+    `Puntuaciones por módulo (agregado de ${nGroups} grupo${nGroups!==1?'s':''})` +
+    (_activeCompanyFilter ? ` · Filtrado: ${_activeCompanyFilter}` : '');
+
+  // ── Módulos agregados ──
+  currentCourseModules = buildCourseModules(gList);
+  const totalComments  = currentCourseModules.reduce((s,m)=>s+m.comments.filter(c=>!isTrivialComment(c.text)).length,0);
+  const modsWithComments = currentCourseModules.filter(m=>m.comments.some(c=>!isTrivialComment(c.text)));
+
+  const commentsHtml = modsWithComments.length ? modsWithComments.map(m => `
+    <div class="mod-block" data-module="${m.module.replace(/"/g,'&quot;')}">
+      <h4>${m.module}${m.trainers && m.trainers!=='–' ? `<span class="mod-h4-trainer">· ${m.trainers}</span>` : ''}</h4>
+      ${m.comments.filter(c=>!isTrivialComment(c.text)).map(c => renderCommentItem(c)).join('')}
+    </div>`).join('') : '<div class="no-comments">💬 No hay comentarios en este curso</div>';
+
+  const courseModuleOptions = '<option value="">— Todos los módulos —</option>' +
+    [...modsWithComments].sort((a,b) => moduleCompare(a.module, b.module))
+      .map(m => `<option value="${m.module.replace(/"/g,'&quot;')}">${m.module}</option>`).join('');
+
+  currentTrainerRanking = buildTrainerRanking(gList);
+
+  document.getElementById('course-detail-panel').innerHTML = `
+    <div class="tab-bar">
+      <button class="tab-btn active" id="ctab-modules"  onclick="switchCourseTab('modules')">📋 Por módulos</button>
+      <button class="tab-btn"        id="ctab-comments" onclick="switchCourseTab('comments')">💬 Comentarios${totalComments>0?' ('+totalComments+')':''}</button>
+      <button class="tab-btn"        id="ctab-ranking"  onclick="switchCourseTab('ranking')">🏆 Ranking formadores (${currentTrainerRanking.length})</button>
+    </div>
+    <div class="tab-panel active" id="cpanel-modules">
+      <div class="table-card">
+        <div class="table-card-title">Puntuaciones por módulo
+          <span style="font-size:11px;font-weight:400;color:#aaa;margin-left:8px">Media de todos los grupos · haz clic en columna para ordenar</span>
+        </div>
+        <div class="table-wrap"><table id="course-module-table"></table></div>
+      </div>
+    </div>
+    <div class="tab-panel" id="cpanel-comments">
+      <div class="comments-card">
+        <div class="comments-card-title">💬 Comentarios de alumnos — todos los grupos</div>
+        <div class="comment-filters">
+          <div class="sentiment-filters">
+            <button class="sf-btn active" onclick="filterSentiment(this,'cpanel-comments','all')">Todos</button>
+            <button class="sf-btn" onclick="filterSentiment(this,'cpanel-comments','positive')">😊 Positivos</button>
+            <button class="sf-btn" onclick="filterSentiment(this,'cpanel-comments','neutral')">😐 Neutros</button>
+            <button class="sf-btn" onclick="filterSentiment(this,'cpanel-comments','negative')">😟 Negativos</button>
+          </div>
+          <select class="mod-filter" onchange="filterModule(this,'cpanel-comments')">${courseModuleOptions}</select>
+          <input class="kw-filter" type="text" placeholder="🔍 Filtrar por palabra clave..." oninput="filterKeyword(this,'cpanel-comments')">
+        </div>
+        <div class="comments-body">${commentsHtml}</div>
+      </div>
+    </div>
+    <div class="tab-panel" id="cpanel-ranking">
+      <div class="table-card">
+        <div class="table-card-title">🏆 Ranking de formadores
+          <span style="font-size:11px;font-weight:400;color:#aaa;margin-left:8px">Ordenado por satisfacción global · media ponderada por respuestas</span>
+        </div>
+        <div class="table-wrap"><table class="rank-table" id="ranking-table"></table></div>
+      </div>
+    </div>`;
+
+  renderCourseModuleTable();
+  renderTrainerRankingPanel();
+
+  // ── Label + Cards de grupos ──
+  document.getElementById('course-groups-label').textContent =
+    `Grupos del curso (${nGroups})`;
+  const grid = document.getElementById('groups-grid');
+  const groupEntries = _activeCompanyFilter
+    ? Object.entries(groups).filter(([gn, g]) => g.activities.some(_companyMatch))
+    : Object.entries(groups);
+  grid.innerHTML = groupEntries.map(([gn, g]) => {
+    const {text} = scoreClass(g.overall_avg);
+    const pct    = g.overall_avg !== null ? g.overall_avg.toFixed(1)+'%' : '–';
+    const fecha  = g.last_survey_date || '–';
+    const nResp  = g.activities.filter(a => a.n_count !== false && a.n > 0).reduce((s,a) => s + a.n, 0);
+    return `
+    <div class="card" onclick="openGroup('${encodeURIComponent(cn)}','${encodeURIComponent(gn)}')">
+      <div class="card-title">${gn}</div>
+      <div class="card-meta">${g.start_date} → ${g.end_date} &nbsp;·&nbsp; última encuesta: ${fecha}</div>
+      <div class="card-kpis">
+        <div class="kpi-chip"><span class="val ${text}">${pct}</span><span class="lbl">Satisfacción</span></div>
+        <div class="kpi-chip"><span class="val">${g.n_total}</span><span class="lbl">Alumnos</span></div>
+        <div class="kpi-chip"><span class="val">${nResp}</span><span class="lbl">Respuestas</span></div>
+      </div>
+    </div>`;
+  }).join('');
+  showView('view-course');
+}
+
+function openGroup(encC, encG) {
+  currentCourse = decodeURIComponent(encC);
+  currentGroup  = decodeURIComponent(encG);
+  renderGroup(currentCourse, currentGroup);
+}
+
+// ── TABS ──
+function switchTab(name) {
+  ['results','comments','ranking'].forEach(n => {
+    const tb = document.getElementById('tab-'+n);
+    const pb = document.getElementById('panel-'+n);
+    if (tb) tb.classList.toggle('active', n===name);
+    if (pb) pb.classList.toggle('active', n===name);
+  });
+  window.scrollTo(0, document.querySelector('.tab-bar').offsetTop - 80);
+}
+
+function switchModuleTab(name) {
+  ['trainers','comments'].forEach(n => {
+    const tb = document.getElementById('mtab-'+n);
+    const pb = document.getElementById('mpanel-'+n);
+    if (tb) tb.classList.toggle('active', n===name);
+    if (pb) pb.classList.toggle('active', n===name);
+  });
+}
+
+function openModule(encModule) {
+  currentModule = decodeURIComponent(encModule);
+  currentGroup  = null;
+  renderModuleDetail(currentCourse, currentModule);
+}
+
+function renderModuleDetail(cn, moduleName) {
+  currentModule = moduleName;
+  currentGroup  = null;
+  renderBreadcrumb();
+  const groups  = DATA.courses[cn] || {};
+  // Aggregate activities for this module across all groups
+  const modActs = [];
+  Object.entries(groups).forEach(([gn, g]) => {
+    g.activities.filter(a => a.module === moduleName).filter(_companyMatch).forEach(a => modActs.push({...a, groupName: gn}));
+  });
+  const withResp = modActs.filter(a => a.n > 0);
+  const totalN   = withResp.reduce((s,a) => s+a.n, 0);
+  const scored   = withResp.filter(a => a.global_pct !== null);
+  const avgGlobal = scored.length ? scored.reduce((s,a)=>s+a.global_pct*a.n,0) / scored.reduce((s,a)=>s+a.n,0) : null;
+  const {bg: hBg, text: hText} = scoreClass(avgGlobal);
+  // Sort trainers by n desc
+  const sortedActs = [...withResp].sort((a,b) => b.n - a.n);
+  const theadHtml = `<tr><th>Formador/a</th><th>Grupo</th><th class="center">${tip('Global','global')}</th>
+    <th class="center">${tip('Resp.','n')}</th><th>${tip('% Formador/a','trainer')}</th>
+    <th>${tip('% Contenido','content')}</th><th>${tip('% Formato','format')}</th></tr>`;
+  const tbodyHtml = sortedActs.map(a => {
+    const rowBg = a.global_pct!==null?(a.global_pct>=90?'#f0fdf4':a.global_pct>=75?'#fffbeb':'#fff5f5'):'';
+    return `<tr style="background:${rowBg}">
+      <td style="font-weight:700">${a.trainer||'–'}</td>
+      <td style="font-size:12px;color:#888">${a.groupName}</td>
+      <td>${badge(a.global_pct)}</td>
+      <td class="center">${a.n}</td>
+      <td>${bar(a.trainer_pct,'#e7b141')}</td>
+      <td>${bar(a.content_pct,'#4aab6d')}</td>
+      <td>${bar(a.format_pct, '#e07b39')}</td>
+    </tr>`;
+  }).join('');
+  // Comments (excluir triviales)
+  const allComments = modActs.flatMap(a => (a.comments||[]).filter(c => !isTrivialComment(c.text)).map(c => ({...c, trainer: a.trainer})));
+  const commHtml = allComments.length ? allComments.map(c => renderCommentItem(c)).join('') :
+    '<div class="no-comments">💬 No hay comentarios en este módulo</div>';
+
+  document.getElementById('module-detail').innerHTML = `
+    <div class="group-header">
+      <div class="group-title">${moduleName}</div>
+      <div class="group-meta">${cn}</div>
+      <div class="kpi-row">
+        <div class="kpi-box"><span class="val" style="color:${scoreColor(avgGlobal)}">${avgGlobal!==null?avgGlobal.toFixed(1)+'%':'–'}</span><span class="lbl">Puntuación global</span></div>
+        <div class="kpi-box"><span class="val">${totalN}</span><span class="lbl">Respuestas</span></div>
+        <div class="kpi-box"><span class="val">${withResp.length}</span><span class="lbl">Formadores</span></div>
+      </div>
+    </div>
+    <div class="table-card" style="margin-top:20px">
+      <div class="tab-bar">
+        <button class="tab-btn active" id="mtab-trainers"  onclick="switchModuleTab('trainers')">👤 Por formador/a (${withResp.length})</button>
+        <button class="tab-btn"        id="mtab-comments"  onclick="switchModuleTab('comments')">💬 Comentarios${allComments.length?' ('+allComments.length+')':''}</button>
+      </div>
+      <div class="tab-panel active" id="mpanel-trainers">
+        <div class="table-wrap"><table><thead>${theadHtml}</thead><tbody>${tbodyHtml||'<tr><td colspan="7" style="text-align:center;padding:20px;color:#aaa">Sin respuestas aún</td></tr>'}</tbody></table></div>
+      </div>
+      <div class="tab-panel" id="mpanel-comments">
+        <div class="comments-body">${commHtml}</div>
+      </div>
+    </div>`;
+  showView('view-module');
+}
+
+// ── SORT ──
+function onSortHeader(col) {
+  if (sortCol === col) { sortDir = -sortDir; }
+  else { sortCol = col; sortDir = col === 'module' ? 1 : -1; }
+  renderModuleTable();
+}
+
+function renderModuleTable() {
+  const g = DATA.courses[currentCourse][currentGroup];
+  // Usar buildCourseModules para agrupar formadores por módulo (evita filas duplicadas)
+  const aggregated = buildCourseModules([g]);
+  const colMap = { 'module': 'module', 'global': 'global_pct', 'trainer': 'trainer_pct', 'content': 'content_pct', 'format': 'format_pct', 'n': 'n' };
+  const field = colMap[sortCol] || sortCol;
+  const hasPartes = aggregated.some(function(a){ return a.egh_parte; });
+
+  let sorted;
+  if (hasPartes && sortCol === 'module') {
+    // Orden fijo de partes
+    const parteGroups = {};
+    aggregated.forEach(function(a) {
+      const p = a.egh_parte || '(sin parte)';
+      if (!parteGroups[p]) parteGroups[p] = [];
+      parteGroups[p].push(a);
+    });
+    const knownOrder = EGH_PARTE_ORDER.filter(p => parteGroups[p]);
+    const otherOrder = Object.keys(parteGroups).filter(p => !EGH_PARTE_ORDER.includes(p));
+    const parteOrder = knownOrder.concat(otherOrder);
+    parteOrder.forEach(function(p) {
+      parteGroups[p].sort(function(a,b){
+        if (a.egh_order != null && b.egh_order != null) return sortDir * (a.egh_order - b.egh_order);
+        if (a.egh_order != null) return -1;
+        if (b.egh_order != null) return 1;
+        return sortDir * moduleCompare(a.module, b.module);
+      });
+    });
+    sorted = [];
+    parteOrder.forEach(function(p){ sorted = sorted.concat(parteGroups[p]); });
+  } else {
+    sorted = [...aggregated].sort((a, b) => {
+      const va = a[field];
+      const vb = b[field];
+      if (va === null || va === undefined) return 1;
+      if (vb === null || vb === undefined) return -1;
+      if (typeof va === 'string') return sortDir * (field === 'module' ? moduleCompare(va, vb) : naturalCompare(va, vb));
+      return sortDir * (va > vb ? -1 : va < vb ? 1 : 0);
+    });
+  }
+
+  const headers = [
+    { label: 'Módulo',                       col: 'module' },
+    { label: tip('Global','global'),          col: 'global' },
+    { label: tip('Resp.','n'),                col: 'n' },
+    { label: 'Formador/a',                   col: null },
+    { label: tip('% Formador','trainer'),     col: 'trainer' },
+    { label: tip('% Contenido','content'),    col: 'content' },
+    { label: tip('% Formato','format'),       col: 'format' },
+    { label: tip('Coment.','comments'),       col: null },
+  ];
+
+  const theadHtml = headers.map(h => {
+    if (!h.col) return '<th>' + h.label + '</th>';
+    const isActive = sortCol === h.col;
+    const cls = ['sortable', isActive ? (sortDir===-1?'sort-desc':'sort-asc') : ''].filter(Boolean).join(' ');
+    return '<th class="' + cls + '" onclick="onSortHeader(\'' + h.col + '\')">' + h.label + '</th>';
+  }).join('');
+
+  // isCourseLvl=true para mostrar formadores agrupados con barras individuales
+  const tbodyHtml = buildModulesWithPartes(sorted, true);
+
+  const tbl = document.getElementById('module-table');
+  if (tbl) tbl.innerHTML = '<thead><tr>' + theadHtml + '</tr></thead><tbody>' + tbodyHtml + '</tbody>';
+}
+
+function buildGroupRankingHtml(ranking) {
+  if (!ranking.length) return '<div class="no-comments">Sin datos de formadores</div>';
+  const rows = ranking.map(function(t, i) {
+    const rank = i + 1;
+    const cls  = rank <= 3 ? ['gold','silver','bronze'][rank-1] : '';
+    return '<tr>'
+      + '<td class="center"><span class="rank-num ' + cls + '">' + rank + '</span></td>'
+      + '<td style="font-weight:700;color:#23282d">' + t.trainer + '</td>'
+      + '<td class="center">' + t.modules + '</td>'
+      + '<td class="center">' + t.n + '</td>'
+      + '<td>' + bar(t.trainer_pct, '#e7b141') + '</td>'
+      + '</tr>';
+  }).join('');
+  return '<div class="table-card"><div class="table-wrap"><table>'
+    + '<thead><tr><th>#</th><th>Formador/a</th><th class="center">Módulos</th>'
+    + '<th class="center">Resp.</th><th>% Formador/a</th></tr></thead>'
+    + '<tbody>' + rows + '</tbody></table></div></div>';
+}
+
+// ── GROUP DETAIL ──
+function renderGroup(cn, gn) {
+  sortCol = 'module'; sortDir = 1;
+  _commentFilters = {};
+  renderBreadcrumb();
+  // Update back button label with course name
+  const backBtn = document.getElementById('group-back-btn');
+  if (backBtn) backBtn.textContent = '← Volver a ' + cn;
+
+  const g   = DATA.courses[cn][gn];
+  const filteredActs = g.activities.filter(_companyMatch);
+  const avg = _activeCompanyFilter
+    ? (filteredActs.filter(a=>a.global_pct!==null).length
+        ? Math.round(filteredActs.filter(a=>a.global_pct!==null).reduce((s,a)=>s+a.global_pct,0)/filteredActs.filter(a=>a.global_pct!==null).length*10)/10
+        : null)
+    : g.overall_avg;
+
+  const withComments  = filteredActs.filter(a=>(a.comments||[]).some(c=>!isTrivialComment(c.text)));
+  const totalComments = withComments.reduce((s,a)=>s+(a.comments||[]).filter(c=>!isTrivialComment(c.text)).length,0);
+
+  // Unique module names for the filter dropdown (preserving order)
+  const groupModulesSeen = new Set();
+  const groupModulesOrdered = [];
+  withComments.forEach(a => { if (!groupModulesSeen.has(a.module)) { groupModulesSeen.add(a.module); groupModulesOrdered.push(a.module); } });
+  const groupModuleOptions = '<option value="">— Todos los módulos —</option>' +
+    [...groupModulesOrdered].sort((a,b) => naturalCompare(a, b))
+      .map(mn => `<option value="${mn.replace(/"/g,'&quot;')}">${mn}</option>`).join('');
+
+  const commentsHtml = withComments.length ? `
+    <div class="comments-body">
+      ${withComments.map(a=>`
+        <div class="mod-block" data-module="${a.module.replace(/"/g,'&quot;')}">
+          <h4>${a.module}${a.trainer && a.trainer!=='–' ? `<span class="mod-h4-trainer">· ${a.trainer}</span>` : ''}</h4>
+          ${(a.comments||[]).filter(c=>!isTrivialComment(c.text)).map(c => renderCommentItem(c)).join('')}
+        </div>`).join('')}
+    </div>` : '<div class="no-comments">💬 No hay comentarios en este grupo</div>';
+
+  document.getElementById('group-detail').innerHTML = `
+  <div class="group-header">
+    <div class="group-header-info">
+      <h2>${gn}</h2>
+      <p>${cn} &nbsp;·&nbsp; ${g.start_date} → ${g.end_date}</p>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi-box"><span class="val" style="color:${scoreColor(avg)}">${avg!==null?avg.toFixed(1)+'%':'–'}</span><span class="lbl">Puntuación global</span></div>
+      <div class="kpi-box"><span class="val">${g.n_total}</span><span class="lbl">Alumnos</span></div>
+      ${g.last_survey_date?`<div class="kpi-box"><span class="val" style="font-size:16px;color:#23282d">${g.last_survey_date}</span><span class="lbl">Última encuesta</span></div>`:''}
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-results"  onclick="switchTab('results')">📋 Resultados</button>
+    <button class="tab-btn"        id="tab-comments" onclick="switchTab('comments')">💬 Comentarios${totalComments>0?' ('+totalComments+')':''}</button>
+    <button class="tab-btn"        id="tab-ranking"  onclick="switchTab('ranking')">🏆 Ranking formadores</button>
+  </div>
+
+  <div class="tab-panel active" id="panel-results">
+    <div class="table-card">
+      <div class="table-card-title">Resultados por módulo <span style="font-size:11px;font-weight:400;color:#aaa;margin-left:8px">Haz clic en una columna para ordenar</span></div>
+      <div class="table-wrap">
+        <table id="module-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-comments">
+    <div class="comments-card">
+      <div class="comments-card-title">💬 Comentarios de alumnos</div>
+      <div class="comment-filters">
+        <div class="sentiment-filters">
+          <button class="sf-btn active" onclick="filterSentiment(this,'panel-comments','all')">Todos</button>
+          <button class="sf-btn" onclick="filterSentiment(this,'panel-comments','positive')">😊 Positivos</button>
+          <button class="sf-btn" onclick="filterSentiment(this,'panel-comments','neutral')">😐 Neutros</button>
+          <button class="sf-btn" onclick="filterSentiment(this,'panel-comments','negative')">😟 Negativos</button>
+        </div>
+          <select class="mod-filter" onchange="filterModule(this,'panel-comments')">${groupModuleOptions}</select>
+          <input class="kw-filter" type="text" placeholder="🔍 Filtrar por palabra clave..." oninput="filterKeyword(this,'panel-comments')">
+      </div>
+      ${commentsHtml}
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-ranking">
+    ${buildGroupRankingHtml(buildTrainerRanking([g]))}
+  </div>`;
+
+  renderModuleTable();
+  showView('view-group');
+}
+
+// ── ALERTAS COMENTARIOS NEGATIVOS ──
+// Lee de _trackingItems (gestión de comentarios): estado="Nuevo" + sentimiento="Negativo"
+// Al cambiar el estado en gestión, el comentario desaparece automáticamente de la alerta.
+
+function initNegativeAlerts() {
+  // _trackingItems se carga de forma asíncrona en _initDashboard.
+  // Esta función solo actualiza el badge con lo que haya disponible.
+  renderNegBadge();
+}
+
+function _negPendingItems() {
+  // Comentarios negativos nuevos, filtrados por empresa si hay filtro activo
+  return _trackingItems.filter(i =>
+    i.estado === 'Nuevo' &&
+    i.sentimiento === 'Negativo' &&
+    (!_activeCompanyFilter || i.empresa === _activeCompanyFilter)
+  );
+}
+
+function renderNegBadge() {
+  const n = _negPendingItems().length;
+  const badge = document.getElementById('neg-alert-badge');
+  const count = document.getElementById('neg-count');
+  if (!badge) return;
+  if (n === 0) {
+    badge.style.display = 'none';
+  } else {
+    badge.style.display = 'flex';
+    count.textContent = n;
+  }
+}
+
+function openNegModal() {
+  renderNegModalContent();
+  document.getElementById('neg-modal-overlay').style.display = 'flex';
+}
+
+function closeNegModal() {
+  document.getElementById('neg-modal-overlay').style.display = 'none';
+}
+
+async function negMarkReviewed(itemId) {
+  await cmUpdateEstado(itemId, 'Leído');
+  renderNegBadge();
+  renderNegModalContent();
+}
+
+async function reviewAllAlerts() {
+  const pending = _negPendingItems();
+  for (const item of pending) {
+    await cmUpdateEstado(item.id, 'Leído');
+  }
+  renderNegBadge();
+  closeNegModal();
+}
+
+function renderNegModalContent() {
+  const body = document.getElementById('neg-modal-body');
+  if (!body) return;
+
+  const pending = _negPendingItems();
+
+  if (!_trackingItems.length) {
+    body.innerHTML = '<div class="neg-empty">⏳ Cargando gestión de comentarios...</div>';
+    return;
+  }
+  if (pending.length === 0) {
+    body.innerHTML = '<div class="neg-empty">✅ No hay comentarios negativos nuevos pendientes</div>';
+    return;
+  }
+
+  const itemHtml = (item) => `
+    <div class="neg-alert-item">
+      <div class="neg-alert-meta">
+        <span class="neg-alert-course">${item.curso || ''}</span>
+        <span class="neg-alert-sep">›</span>
+        <span>${item.grupo || ''}</span>
+        <span class="neg-alert-sep">›</span>
+        <span>${item.modulo || ''}</span>
+        ${item.alumno ? `<span class="neg-alert-sep">·</span><span class="neg-alert-student">${item.alumno}</span>` : ''}
+      </div>
+      <div class="neg-alert-text">${item.comentario || ''}</div>
+      <button class="neg-review-btn" onclick="negMarkReviewed('${item.id}')">✓ Marcar como leído</button>
+    </div>`;
+
+  body.innerHTML = pending.map(itemHtml).join('');
+}
+
+// ── CARGA DESDE DRIVE O ARCHIVO ──
+
+function _showLoader(msg) {
+  const el = document.getElementById('dash-loader');
+  if (el) { document.getElementById('loader-txt').textContent = msg; el.style.display = 'flex'; }
+}
+function _hideLoader() {
+  const el = document.getElementById('dash-loader');
+  if (el) el.style.display = 'none';
+}
+
+function _initDashboard(label) {
+  document.getElementById('footer').textContent = `Dashboard generado el ${DATA.generated} · schoolers.io`;
+  document.getElementById('meta-bar').textContent = `Actualizado: ${DATA.generated}`;
+  if (label) {
+    const b = document.getElementById('data-source-banner');
+    if (b) { b.querySelector('.dsb-msg').textContent = label; b.classList.remove('hidden'); }
+  }
+  initNegativeAlerts();
+  populateCompanyFilter();
+  renderHome();
+  // Load tracking board badge in background
+  cmLoadTrackingBoard().then(() => { cmUpdatePendingBadge(); renderNegBadge(); }).catch(e => console.warn('Tracking board load:', e));
+}
+
+// Carga desde archivo JSON local (botón "Actualizar datos")
+function loadJsonFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';   // reset para poder volver a subir el mismo archivo
+  _showLoader('Leyendo archivo…');
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      DATA = JSON.parse(e.target.result);
+      _hideLoader();
+      _initDashboard(`📂 Datos cargados desde archivo local · ${file.name}`);
+    } catch(err) {
+      _hideLoader();
+      alert('❌ Error al leer el archivo: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// MONDAY INTEGRATION
+// ══════════════════════════════════════════════════════════════════
+// Token gestionado por Netlify Function (monday-proxy) — no expuesto en el browser
+const MONDAY_BOARD   = "5093144633";
+const MONDAY_GRP_MOD = "group_mm1dg1g7";
+const MONDAY_GRP_PRG = "group_mm1dw424";
+const MONDAY_GRP_ENC = "group_mm20r2pn";
+const MCOL = {
+  grupo:"text_mm1d5xhk", asignatura:"text_mm1d7n1t", modulo:"text_mm1d5y4g",
+  formador:"text_mm1dmy42", pct_global:"numeric_mm1dhhft", respuestas:"numeric_mm1dfn2z",
+  pct_formador:"numeric_mm1dsfzx", pct_contenido:"numeric_mm1dqaff", pct_formato:"numeric_mm1ds82j",
+  n_comentarios:"numeric_mm1dgcdw", fecha_ultima:"date_mm1da69v",
+  comentarios:"long_text_mm1zjbs0", fecha_inicio:"date_mm1zmqf7", fecha_fin:"date_mm1zd8t3",
+  // Formadores individuales (hasta 6)
+  formador_1:"text_mm26gnw8",  pct_formador_1:"numeric_mm268c37",
+  formador_2:"text_mm26h5yh",  pct_formador_2:"numeric_mm26w23t",
+  formador_3:"text_mm267ev5",  pct_formador_3:"numeric_mm26nwmk",
+  formador_4:"text_mm26psxb",  pct_formador_4:"numeric_mm265h6e",
+  formador_5:"text_mm266sca",  pct_formador_5:"numeric_mm2639c5",
+  formador_6:"text_mm26sdgr",  pct_formador_6:"numeric_mm26efs9",
+  alumno:"text_mm20aac4", cuenta_empresa:"text_mm2fka7y",
+};
+
+// ── Cursos board (Dirección Hotelera, Housekeeping, etc.) ──
+const CURSOS_BOARD   = "5094417029";
+const CURSOS_GRP_MOD = "group_mm29fvs5";
+const CURSOS_GRP_PRG = "group_mm296ky1";
+const CURSOS_GRP_ENC = "group_mm291wbp";
+const MCOL_CURSOS = {
+  grupo:"text_mm29712e", modulo:"text_mm29djjz",
+  formador:"text_mm29fpgq", pct_global:"numeric_mm296h1j", respuestas:"numeric_mm29kw10",
+  pct_formador:"numeric_mm29526k", pct_contenido:"numeric_mm29d7jj", pct_formato:"numeric_mm29vxvk",
+  n_comentarios:"numeric_mm29wkdd", fecha_ultima:"date_mm29za1g",
+  comentarios:"long_text_mm29j0zr", fecha_inicio:"date_mm296gez", fecha_fin:"date_mm29vwxd",
+  formador_1:"text_mm2965ry",  pct_formador_1:"numeric_mm29pws9",
+  formador_2:"text_mm29r10z",  pct_formador_2:"numeric_mm29zmwb",
+  formador_3:"text_mm294wn",   pct_formador_3:"numeric_mm29cbwm",
+  formador_4:"text_mm29ztzv",  pct_formador_4:"numeric_mm29s2f",
+  formador_5:"text_mm29vcy7",  pct_formador_5:"numeric_mm29qwst",
+  formador_6:"text_mm29t7dn",  pct_formador_6:"numeric_mm29avf2",
+  alumno:"text_mm29myzy", cuenta_empresa:"text_mm2fc06a",
+};
+
+// ══════════════════════════════════════════════════════════════════
+// TRACKING BOARD (Gestión de comentarios)
+// ══════════════════════════════════════════════════════════════════
+const TRACKING_BOARD = "5094293806";
+const TCOL = {
+  curso:"text_mm27jjry", grupo:"text_mm27k5q4", modulo:"text_mm27xwta",
+  alumno:"text_mm27zzhx", comentario:"long_text_mm27g5mj", estado:"color_mm2739ch",
+  responsable:"text_mm27hvwa", sentimiento:"color_mm278p6e",
+  requiere_accion:"boolean_mm27brc9", fecha_deteccion:"date_mm27y3f8",
+  hash_id:"text_mm27be5f", accion:"text_mm2797ee",
+};
+const RESPONSABLES = ["Jessica","Verónica","Carlos","Marcela","Han","Fina","Cristina","Adela"];
+const ESTADOS_GESTION = ["Nuevo","Leído","Comunicación inicial","Problema solucionado","Comunicación final","Sugerencia mejora curso - Producción","En proceso - Producción"];
+
+// Detección de "requiere acción" (mirror de Python)
+const _MACTION = [
+  // Problemas y quejas
+  "problema","error","fallo","falta","faltan","no funciona","no puedo",
+  "solicito","necesito","urgente","queja","incidencia","corregir",
+  "cambiar","mal","peor","inadecuado","inadecuada","inaceptable",
+  "no sirve","mejorar","debería","deberían","por favor",
+  "sin respuesta","no responde","no contesta",
+  "insuficiente","demasiado","poco tiempo","muy denso","muy densa",
+  "difícil de seguir","no se entiende","no entendí","confuso","confusa",
+  "desorganizado","desorganizada","desactualizado","desactualizada",
+  "muy básico","poco práctico","poco clara","poco claro",
+  "no recomendaría","no aporta","decepcionante","frustrante",
+  // Sugerencias y feedback constructivo
+  "podría","podrían","sería bueno","sería mejor","estaría bien",
+  "sugiero","sugerencia","propongo","recomiendo","convendría",
+  "se podría","habría que","faltaría","añadir","incluir",
+  "resumir","resumido","ampliar","profundizar","actualizar",
+  "no está completo","no se lee","no se leen","mal maquetado",
+  "formato descargable","no sigue el formato","parece no estar",
+  "pero ","aunque ","sin embargo","no obstante",
+  "forzada","forzado","innecesario","innecesaria",
+];
+function _mActionNeeded(text) {
+  if (!text || !text.trim()) return false;
+  const t = text.toLowerCase();
+  if (t.includes('?')) return true;
+  if (_MACTION.some(w => t.includes(w))) return true;
+  if (_mSentiment(text) === 'negative') return true;
+  return false;
+}
+
+async function _commentHash(curso, grupo, modulo, alumno, texto) {
+  const raw = `${curso}||${grupo}||${modulo}||${alumno}||${texto}`;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('').slice(0,16);
+}
+
+// ── Tracking data layer ──
+let _trackingItems = [];
+let _trackingLoaded = false;
+let _trackingFiltered = [];
+
+function _parseTrackingItem(item) {
+  const m = {};
+  (item.column_values||[]).forEach(cv => { m[cv.id] = cv; });
+  const txt = (id) => (m[id]||{}).text || '';
+  const val = (id) => { try { return JSON.parse((m[id]||{}).value || 'null'); } catch(e) { return null; } };
+  const estadoVal = val(TCOL.estado);
+  const sentVal = val(TCOL.sentimiento);
+  const checkVal = val(TCOL.requiere_accion);
+  return {
+    id: item.id,
+    name: item.name,
+    curso: txt(TCOL.curso),
+    grupo: txt(TCOL.grupo),
+    modulo: txt(TCOL.modulo),
+    alumno: txt(TCOL.alumno),
+    comentario: txt(TCOL.comentario),
+    estado: (estadoVal && estadoVal.label) ? estadoVal.label : txt(TCOL.estado) || 'Nuevo',
+    responsable: txt(TCOL.responsable),
+    sentimiento: (sentVal && sentVal.label) ? sentVal.label : txt(TCOL.sentimiento) || 'Neutro',
+    requiere_accion: checkVal ? checkVal.checked === 'true' || checkVal.checked === true : txt(TCOL.requiere_accion) === 'v',
+    fecha: txt(TCOL.fecha_deteccion),
+    hash: txt(TCOL.hash_id),
+    accion: txt(TCOL.accion),
+  };
+}
+
+async function cmLoadTrackingBoard() {
+  const items = await _mFetchItems(TRACKING_BOARD);
+  _trackingItems = items.map(item => {
+    const parsed = _parseTrackingItem(item);
+    // Añadir empresa desde el mapa de alumnos
+    const stuKey = `${parsed.curso}||${parsed.grupo}||${parsed.alumno}`.toLowerCase();
+    parsed.empresa = _studentCompanyMap[stuKey] || "";
+    return parsed;
+  });
+  _trackingLoaded = true;
+  return _trackingItems;
+}
+
+let _cmActiveKpi = null;       // Track which KPI filter is active
+let _cmFilterSinValor = false; // Ocultar comentarios triviales en tabla CM
+
+function cmRenderKPIs() {
+  const el = document.getElementById('cm-kpis');
+  if (!el) return;
+  const base = _activeCompanyFilter
+    ? _trackingItems.filter(i => i.empresa === _activeCompanyFilter)
+    : _trackingItems;
+  const total = base.length;
+  const nuevos = base.filter(i => i.estado === 'Nuevo').length;
+  const accion = base.filter(i => i.requiere_accion).length;
+  const enCurso = base.filter(i => i.estado === 'Comunicación inicial').length;
+  const resueltos = base.filter(i => i.estado === 'Problema solucionado' || i.estado === 'Comunicación final').length;
+  el.innerHTML = `
+    <div class="cm-kpi${_cmActiveKpi==='total'?' active':''}" data-kpi="total" onclick="cmKpiFilter('total')"><span class="val">${total}</span><span class="lbl">Total</span></div>
+    <div class="cm-kpi alert${_cmActiveKpi==='nuevos'?' active':''}" data-kpi="nuevos" onclick="cmKpiFilter('nuevos')"><span class="val">${nuevos}</span><span class="lbl">Nuevos</span></div>
+    <div class="cm-kpi alert${_cmActiveKpi==='accion'?' active':''}" data-kpi="accion" onclick="cmKpiFilter('accion')"><span class="val">${accion}</span><span class="lbl">Req. acción</span></div>
+    <div class="cm-kpi${_cmActiveKpi==='encurso'?' active':''}" data-kpi="encurso" onclick="cmKpiFilter('encurso')"><span class="val">${enCurso}</span><span class="lbl">En curso</span></div>
+    <div class="cm-kpi${_cmActiveKpi==='resueltos'?' active':''}" data-kpi="resueltos" onclick="cmKpiFilter('resueltos')"><span class="val">${resueltos}</span><span class="lbl">Resueltos</span></div>
+  `;
+}
+
+function cmKpiFilter(kpi) {
+  // Toggle: clicking the same KPI again clears the filter
+  if (_cmActiveKpi === kpi) {
+    _cmActiveKpi = null;
+    // Reset all dropdown filters
+    const fEstado = document.getElementById('cm-f-estado');
+    const fAccion = document.getElementById('cm-f-accion');
+    if (fEstado) fEstado.value = '';
+    if (fAccion) fAccion.value = '';
+  } else {
+    _cmActiveKpi = kpi;
+    // Set corresponding dropdown filters
+    const fEstado = document.getElementById('cm-f-estado');
+    const fAccion = document.getElementById('cm-f-accion');
+    // Reset both first
+    if (fEstado) fEstado.value = '';
+    if (fAccion) fAccion.value = '';
+    switch (kpi) {
+      case 'total':
+        // No filter — show all
+        break;
+      case 'nuevos':
+        if (fEstado) fEstado.value = 'Nuevo';
+        break;
+      case 'accion':
+        if (fAccion) fAccion.value = 'si';
+        break;
+      case 'encurso':
+        if (fEstado) fEstado.value = 'Comunicación inicial';
+        break;
+      case 'resueltos':
+        if (fEstado) fEstado.value = 'Problema solucionado';
+        break;
+    }
+  }
+  // Update active visual state
+  cmRenderKPIs();
+  // Apply filters (fromKpi=true para no resetear el KPI activo)
+  cmApplyFilters(true);
+}
+
+function _cmStatusClass(estado) {
+  const map = {'Nuevo':'nuevo','Leído':'leido','Comunicación inicial':'comunicacion-inicial','Problema solucionado':'problema-solucionado','Comunicación final':'comunicacion-final','Sugerencia mejora curso - Producción':'produccion','En proceso - Producción':'produccion-proceso'};
+  return map[estado] || 'nuevo';
+}
+
+function _cmEstadoSelect(itemId, current) {
+  const opts = ESTADOS_GESTION.map(e => `<option${e===current?' selected':''}>${e}</option>`).join('');
+  return `<select class="cm-select" onchange="cmUpdateEstado('${itemId}',this.value)">${opts}</select>`;
+}
+
+function _cmResponsableSelect(itemId, current) {
+  let opts = `<option value="">Sin asignar</option>`;
+  opts += RESPONSABLES.map(r => `<option${r===current?' selected':''}>${r}</option>`).join('');
+  return `<select class="cm-select" onchange="cmUpdateResponsable('${itemId}',this.value)">${opts}</select>`;
+}
+
+function cmRenderTable() {
+  const tbody = document.getElementById('cm-tbody');
+  if (!tbody) return;
+  if (_trackingFiltered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="12" class="cm-empty">${_trackingLoaded ? 'No hay comentarios que coincidan con los filtros' : 'Cargando...'}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = _trackingFiltered.map(i => {
+    const sentIcon = i.sentimiento === 'Positivo' ? '😊' : i.sentimiento === 'Negativo' ? '😟' : '😐';
+    const sentClass = i.sentimiento === 'Positivo' ? 'cm-sent-positive' : i.sentimiento === 'Negativo' ? 'cm-sent-negative' : 'cm-sent-neutral';
+    const accionEscaped = (i.accion||'').replace(/"/g,'&quot;');
+    return `<tr>
+      <td><input type="checkbox" class="cm-checkbox cm-row-check" data-id="${i.id}" onchange="cmUpdateBulkBar()"></td>
+      <td>${_cmEstadoSelect(i.id, i.estado)}</td>
+      <td style="max-width:200px;font-weight:600">${i.modulo||'—'}</td>
+      <td>${i.alumno||'—'}</td>
+      <td class="cm-text" title="${(i.comentario||'').replace(/"/g,'&quot;')}">${i.comentario||i.name||'—'}</td>
+      <td><span class="${sentClass}">${sentIcon} ${i.sentimiento}</span></td>
+      <td style="font-size:11px;color:#888;white-space:nowrap">${i.fecha||'—'}</td>
+      <td style="text-align:center"><input type="checkbox" class="cm-checkbox" ${i.requiere_accion?'checked':''} onchange="cmToggleAccion('${i.id}',this.checked)"></td>
+      <td><input type="text" class="cm-select" style="width:150px" value="${accionEscaped}" placeholder="Escribir acción..." onchange="cmUpdateAccionTexto('${i.id}',this.value)"></td>
+      <td>${_cmResponsableSelect(i.id, i.responsable)}</td>
+      <td style="font-size:11px;color:#888">${i.curso||'—'}</td>
+      <td style="font-size:11px;color:#888">${i.grupo||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+let _cmSortCol = '';
+let _cmSortDir = 'asc';
+
+function cmSort(col) {
+  if (_cmSortCol === col) {
+    _cmSortDir = _cmSortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    _cmSortCol = col;
+    _cmSortDir = 'asc';
+  }
+  // Update header arrows
+  document.querySelectorAll('#cm-table thead th.sortable').forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+  });
+  const headers = document.querySelectorAll('#cm-table thead th.sortable');
+  const colOrder = ['estado','modulo','alumno','comentario','sentimiento','fecha','requiere_accion','responsable','curso','grupo'];
+  const idx = colOrder.indexOf(col);
+  if (idx >= 0 && headers[idx]) {
+    headers[idx].classList.add(_cmSortDir === 'asc' ? 'sort-asc' : 'sort-desc');
+  }
+
+  _trackingFiltered.sort((a, b) => {
+    let va = a[col], vb = b[col];
+    // Booleans
+    if (typeof va === 'boolean') { va = va ? 1 : 0; vb = vb ? 1 : 0; }
+    // Nulls/empty to end
+    if (!va && va !== 0) va = '';
+    if (!vb && vb !== 0) vb = '';
+    // String compare
+    const cmp = String(va).localeCompare(String(vb), 'es', {sensitivity: 'base'});
+    return _cmSortDir === 'asc' ? cmp : -cmp;
+  });
+  cmRenderTable();
+}
+
+function cmApplyFilters(fromKpi) {
+  // Si el usuario cambia los filtros manualmente, deseleccionar el KPI activo
+  if (!fromKpi && _cmActiveKpi) {
+    _cmActiveKpi = null;
+    cmRenderKPIs();
+  }
+  const fCurso = document.getElementById('cm-f-curso').value;
+  const fEstado = document.getElementById('cm-f-estado').value;
+  const fSent = document.getElementById('cm-f-sentimiento').value;
+  const fResp = document.getElementById('cm-f-responsable').value;
+  const fAccion = document.getElementById('cm-f-accion').value;
+  const fKw = (document.getElementById('cm-f-keyword').value||'').toLowerCase().trim();
+
+  _trackingFiltered = _trackingItems.filter(i => {
+    if (fCurso && i.curso !== fCurso) return false;
+    // KPI "Resueltos" agrupa dos estados
+    if (_cmActiveKpi === 'resueltos') {
+      if (i.estado !== 'Problema solucionado' && i.estado !== 'Comunicación final') return false;
+    } else if (fEstado && i.estado !== fEstado) return false;
+    if (fSent && i.sentimiento !== fSent) return false;
+    if (fResp === '__sin__' && i.responsable) return false;
+    if (fResp && fResp !== '__sin__' && i.responsable !== fResp) return false;
+    if (fAccion === 'si' && !i.requiere_accion) return false;
+    if (fAccion === 'no' && i.requiere_accion) return false;
+    if (fKw && !(i.comentario||'').toLowerCase().includes(fKw) && !(i.alumno||'').toLowerCase().includes(fKw) && !(i.modulo||'').toLowerCase().includes(fKw)) return false;
+    // Filtro global por empresa
+    if (_activeCompanyFilter && i.empresa !== _activeCompanyFilter) return false;
+    // Filtro comentarios sin valor
+    if (_cmFilterSinValor && isTrivialComment(i.comentario)) return false;
+    return true;
+  });
+  cmRenderKPIs();
+  cmRenderTable();
+}
+
+function cmToggleSinValor() {
+  _cmFilterSinValor = !_cmFilterSinValor;
+  const btn = document.getElementById('cm-btn-sin-valor');
+  if (btn) {
+    if (_cmFilterSinValor) {
+      btn.style.background = '#23282d';
+      btn.style.color = '#fff';
+      btn.style.borderColor = '#23282d';
+    } else {
+      btn.style.background = '';
+      btn.style.color = '';
+      btn.style.borderColor = '';
+    }
+  }
+  cmApplyFilters();
+}
+
+function _cmBelowThresholdItems() {
+  // Recorre DATA.courses buscando actividades con global_pct < 80 y comentarios no triviales
+  const results = [];
+  if (!DATA || !DATA.courses) return results;
+  for (const course of DATA.courses) {
+    for (const group of (course.groups || [])) {
+      for (const act of (group.activities || [])) {
+        if ((act.global_pct ?? 100) < 80) {
+          for (const c of (act.comments || [])) {
+            if (!isTrivialComment(c.text)) {
+              results.push({
+                curso: course.name,
+                grupo: group.name,
+                modulo: act.name,
+                alumno: c.student || '—',
+                comentario: c.text || '',
+                pct: act.global_pct ?? null,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+  return results;
+}
+
+function cmToggleLowScoreDetail() {
+  const detail = document.getElementById('cm-low-score-detail');
+  const lbl = document.getElementById('cm-low-score-toggle-lbl');
+  if (!detail) return;
+  const visible = detail.style.display !== 'none';
+  detail.style.display = visible ? 'none' : 'block';
+  if (lbl) lbl.textContent = visible ? '▼ Ver detalles' : '▲ Ocultar';
+}
+
+function cmRenderLowScoreBanner() {
+  const banner = document.getElementById('cm-low-score-banner');
+  const countEl = document.getElementById('cm-low-score-count');
+  const detail = document.getElementById('cm-low-score-detail');
+  if (!banner || !countEl || !detail) return;
+
+  const items = _cmBelowThresholdItems();
+  if (items.length === 0) {
+    banner.style.display = 'none';
+    return;
+  }
+
+  countEl.textContent = items.length;
+  banner.style.display = 'block';
+
+  detail.innerHTML = items.map(it => {
+    const pctBadge = it.pct !== null ? `<span style="background:#fdecd8;color:#c05010;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;margin-right:8px">${it.pct}%</span>` : '';
+    return `<div style="padding:7px 0;border-bottom:1px solid #f5c6a0;font-size:12px">
+      ${pctBadge}
+      <span style="font-weight:700;color:#23282d">${it.alumno}</span>
+      <span style="color:#888;margin:0 5px">·</span>
+      <span style="color:#585757">${it.modulo}</span>
+      <span style="color:#888;margin:0 5px">·</span>
+      <span style="font-style:italic;color:#666">${it.curso}${it.grupo ? ' / ' + it.grupo : ''}</span>
+      <div style="margin-top:4px;color:#444;padding-left:4px;border-left:3px solid #e07020">${it.comentario}</div>
+    </div>`;
+  }).join('');
+}
+
+function cmPopulateCursoFilter() {
+  const sel = document.getElementById('cm-f-curso');
+  if (!sel) return;
+  const current = sel.value;
+  // Cursos desde los items del tracking board
+  let cursos = [...new Set(_trackingItems.map(i => i.curso).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es'));
+  // Fallback: si no hay datos en el tracking, usar los cursos del DATA principal
+  if (!cursos.length && DATA && DATA.courses) {
+    cursos = Object.keys(DATA.courses)
+      .filter(c => c.trim().toLowerCase() !== 'sin curso')
+      .sort((a,b) => a.localeCompare(b, 'es'));
+  }
+  sel.innerHTML = '<option value="">Todos los cursos</option>';
+  cursos.forEach(c => { sel.innerHTML += `<option${c===current?' selected':''}>${c}</option>`; });
+  sel.value = current;
+}
+
+function cmPopulateResponsableFilter() {
+  const sel = document.getElementById('cm-f-responsable');
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Todos los responsables</option><option value="__sin__">Sin asignar</option>';
+  RESPONSABLES.forEach(r => { sel.innerHTML += `<option>${r}</option>`; });
+  sel.value = current;
+  // Also populate bulk responsable
+  const bulk = document.getElementById('cm-bulk-responsable');
+  if (bulk) {
+    bulk.innerHTML = '<option value="">Asignar a...</option>';
+    RESPONSABLES.forEach(r => { bulk.innerHTML += `<option>${r}</option>`; });
+  }
+}
+
+// ── Monday mutations ──
+async function cmUpdateEstado(itemId, newEstado) {
+  const colVals = JSON.stringify({ [TCOL.estado]: {label: newEstado} });
+  await _mQuery(`mutation($b:ID!,$i:ID!,$v:JSON!){change_multiple_column_values(board_id:$b,item_id:$i,column_values:$v){id}}`,
+    {b: TRACKING_BOARD, i: itemId, v: colVals});
+  const item = _trackingItems.find(t => t.id === itemId);
+  if (item) item.estado = newEstado;
+  cmRenderKPIs();
+  cmUpdatePendingBadge();
+  renderNegBadge();
+}
+
+async function cmUpdateResponsable(itemId, nombre) {
+  const colVals = JSON.stringify({ [TCOL.responsable]: nombre });
+  await _mQuery(`mutation($b:ID!,$i:ID!,$v:JSON!){change_multiple_column_values(board_id:$b,item_id:$i,column_values:$v){id}}`,
+    {b: TRACKING_BOARD, i: itemId, v: colVals});
+  const item = _trackingItems.find(t => t.id === itemId);
+  if (item) item.responsable = nombre;
+}
+
+async function cmToggleAccion(itemId, checked) {
+  const colVals = JSON.stringify({ [TCOL.requiere_accion]: {checked: checked ? 'true' : 'false'} });
+  await _mQuery(`mutation($b:ID!,$i:ID!,$v:JSON!){change_multiple_column_values(board_id:$b,item_id:$i,column_values:$v){id}}`,
+    {b: TRACKING_BOARD, i: itemId, v: colVals});
+  const item = _trackingItems.find(t => t.id === itemId);
+  if (item) item.requiere_accion = checked;
+  cmRenderKPIs();
+}
+
+async function cmUpdateAccionTexto(itemId, texto) {
+  const colVals = JSON.stringify({ [TCOL.accion]: texto });
+  await _mQuery(`mutation($b:ID!,$i:ID!,$v:JSON!){change_multiple_column_values(board_id:$b,item_id:$i,column_values:$v){id}}`,
+    {b: TRACKING_BOARD, i: itemId, v: colVals});
+  const item = _trackingItems.find(t => t.id === itemId);
+  if (item) item.accion = texto;
+}
+
+function cmToggleAll(cb) {
+  document.querySelectorAll('.cm-row-check').forEach(c => { c.checked = cb.checked; });
+  cmUpdateBulkBar();
+}
+
+function cmUpdateBulkBar() {
+  const checked = document.querySelectorAll('.cm-row-check:checked');
+  const bar = document.getElementById('cm-bulk-bar');
+  if (!bar) return;
+  if (checked.length > 0) {
+    bar.style.display = 'flex';
+    document.getElementById('cm-bulk-count').textContent = `${checked.length} seleccionados`;
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+async function cmBulkSetEstado() {
+  const estado = document.getElementById('cm-bulk-estado').value;
+  if (!estado) return;
+  const ids = [...document.querySelectorAll('.cm-row-check:checked')].map(c => c.dataset.id);
+  const prog = document.getElementById('cm-sync-progress');
+  prog.style.display = 'inline-flex';
+  for (let i = 0; i < ids.length; i++) {
+    prog.textContent = `Actualizando estado ${i+1}/${ids.length}...`;
+    await cmUpdateEstado(ids[i], estado);
+    await new Promise(r => setTimeout(r, 300));
+  }
+  prog.textContent = `${ids.length} actualizados`;
+  setTimeout(() => { prog.style.display = 'none'; }, 2000);
+  cmApplyFilters();
+}
+
+async function cmBulkAssign() {
+  const nombre = document.getElementById('cm-bulk-responsable').value;
+  if (!nombre) return;
+  const ids = [...document.querySelectorAll('.cm-row-check:checked')].map(c => c.dataset.id);
+  const prog = document.getElementById('cm-sync-progress');
+  prog.style.display = 'inline-flex';
+  for (let i = 0; i < ids.length; i++) {
+    prog.textContent = `Asignando ${i+1}/${ids.length}...`;
+    await cmUpdateResponsable(ids[i], nombre);
+    await new Promise(r => setTimeout(r, 300));
+  }
+  prog.textContent = `${ids.length} asignados`;
+  setTimeout(() => { prog.style.display = 'none'; }, 2000);
+  cmApplyFilters();
+}
+
+// ── Sync new comments from DATA to tracking board ──
+async function cmReclassify() {
+  const prog = document.getElementById('cm-sync-progress');
+  prog.style.display = 'inline-flex';
+  prog.textContent = 'Preparando reclasificación...';
+
+  if (!_trackingLoaded) await cmLoadTrackingBoard();
+  if (!DATA || !DATA.courses) { prog.textContent = 'No hay datos del dashboard'; setTimeout(() => { prog.style.display = 'none'; }, 2000); return; }
+
+  // Construir índice de fechas: módulo+curso+grupo → fecha YYYY-MM-DD
+  const fechaIndex = {};
+  for (const [courseName, groups] of Object.entries(DATA.courses)) {
+    for (const [groupName, groupData] of Object.entries(groups)) {
+      for (const act of (groupData.activities || [])) {
+        if (act.last_date) {
+          const p = act.last_date.split('/');
+          if (p.length === 3) {
+            const key = `${act.module||''}||${courseName}||${groupName}`;
+            fechaIndex[key] = `${p[2]}-${p[1]}-${p[0]}`;
+          }
+        }
+      }
+    }
+  }
+
+  const sentLabel = {positive:'Positivo', negative:'Negativo', neutral:'Neutro'};
+  let updated = 0;
+
+  for (let idx = 0; idx < _trackingItems.length; idx++) {
+    const item = _trackingItems[idx];
+    const text = item.comentario || item.name || '';
+    if (!text.trim()) continue;
+
+    const newSent = _mSentiment(text);
+    const newSentLabel = sentLabel[newSent] || 'Neutro';
+    const newAction = _mActionNeeded(text);
+
+    // Buscar fecha correcta del módulo
+    const fechaKey = `${item.modulo||''}||${item.curso||''}||${item.grupo||''}`;
+    const correctFecha = fechaIndex[fechaKey] || '';
+
+    const sentChanged = item.sentimiento !== newSentLabel;
+    const actionChanged = item.requiere_accion !== newAction;
+    const fechaChanged = correctFecha && item.fecha !== correctFecha;
+
+    if (sentChanged || actionChanged || fechaChanged) {
+      prog.textContent = `Reclasificando ${idx+1}/${_trackingItems.length}...`;
+      const colVals = {};
+      if (sentChanged) colVals[TCOL.sentimiento] = {label: newSentLabel};
+      if (actionChanged) colVals[TCOL.requiere_accion] = {checked: newAction ? 'true' : 'false'};
+      if (fechaChanged) colVals[TCOL.fecha_deteccion] = {date: correctFecha};
+      try {
+        await _mQuery(`mutation($b:ID!,$i:ID!,$v:JSON!){change_multiple_column_values(board_id:$b,item_id:$i,column_values:$v){id}}`,
+          {b: TRACKING_BOARD, i: item.id, v: JSON.stringify(colVals)});
+        if (sentChanged) item.sentimiento = newSentLabel;
+        if (actionChanged) item.requiere_accion = newAction;
+        if (fechaChanged) item.fecha = correctFecha;
+        updated++;
+      } catch(e) { console.error('Error reclassifying:', item.id, e); }
+      await new Promise(r => setTimeout(r, 350));
+    }
+  }
+
+  prog.textContent = updated > 0 ? `${updated} comentarios actualizados` : 'Todo ya estaba actualizado';
+  setTimeout(() => { prog.style.display = 'none'; }, 3000);
+  if (updated > 0) { cmRenderKPIs(); cmApplyFilters(); cmUpdatePendingBadge(); }
+}
+
+async function cmSyncNewComments() {
+  if (!DATA || !DATA.courses) { alert('No hay datos cargados en el dashboard'); return; }
+  const prog = document.getElementById('cm-sync-progress');
+  prog.style.display = 'inline-flex';
+  prog.textContent = 'Preparando...';
+
+  // Ensure tracking is loaded
+  if (!_trackingLoaded) await cmLoadTrackingBoard();
+  const existingHashes = new Set(_trackingItems.map(i => i.hash).filter(Boolean));
+
+  // Collect all comments
+  const newComments = [];
+  for (const [courseName, groups] of Object.entries(DATA.courses)) {
+    for (const [groupName, groupData] of Object.entries(groups)) {
+      for (const act of (groupData.activities || [])) {
+        for (const c of (act.comments || [])) {
+          if (!c.text) continue;
+          const h = await _commentHash(courseName, groupName, act.module||'', c.student||'', c.text);
+          if (!existingHashes.has(h)) {
+            // Convertir fecha DD/MM/YYYY → YYYY-MM-DD
+            let fechaMod = '';
+            if (act.last_date) {
+              const p = act.last_date.split('/');
+              if (p.length === 3) fechaMod = `${p[2]}-${p[1]}-${p[0]}`;
+            }
+            newComments.push({
+              curso: courseName, grupo: groupName, modulo: act.module||'',
+              alumno: c.student||'', texto: c.text,
+              sentiment: c.sentiment||'neutral',
+              requires_action: c.requires_action || _mActionNeeded(c.text),
+              hash: h, fecha: fechaMod,
+            });
+            existingHashes.add(h);
+          }
+        }
+      }
+    }
+  }
+
+  if (newComments.length === 0) {
+    prog.textContent = 'Todo sincronizado';
+    setTimeout(() => { prog.style.display = 'none'; }, 2000);
+    return;
+  }
+
+  const sentLabel = {positive:'Positivo', negative:'Negativo', neutral:'Neutro'};
+  const todayFallback = new Date().toISOString().slice(0,10);
+  const mutation = `mutation($b:ID!,$n:String!,$v:JSON!){create_item(board_id:$b,item_name:$n,column_values:$v){id}}`;
+
+  let created = 0;
+  for (let i = 0; i < newComments.length; i++) {
+    const c = newComments[i];
+    prog.textContent = `Sincronizando ${i+1}/${newComments.length}...`;
+    const itemName = c.texto.length > 50 ? c.texto.slice(0,50)+'...' : c.texto;
+    const colVals = JSON.stringify({
+      [TCOL.curso]: c.curso, [TCOL.grupo]: c.grupo, [TCOL.modulo]: c.modulo,
+      [TCOL.alumno]: c.alumno, [TCOL.comentario]: {text: c.texto},
+      [TCOL.estado]: {label:'Nuevo'}, [TCOL.sentimiento]: {label: sentLabel[c.sentiment]||'Neutro'},
+      [TCOL.requiere_accion]: {checked: c.requires_action ? 'true' : 'false'},
+      [TCOL.fecha_deteccion]: {date: c.fecha || todayFallback}, [TCOL.hash_id]: c.hash,
+    });
+    try {
+      await _mQuery(mutation, {b: TRACKING_BOARD, n: itemName, v: colVals});
+      created++;
+    } catch(e) { console.error('Error creating tracking item:', e); }
+    await new Promise(r => setTimeout(r, 400));
+  }
+
+  prog.textContent = `${created} nuevos sincronizados`;
+  setTimeout(() => { prog.style.display = 'none'; }, 3000);
+  await cmLoadTrackingBoard();
+  cmRenderKPIs();
+  cmApplyFilters();
+  cmUpdatePendingBadge();
+}
+
+// ── Navigation ──
+function cmUpdatePendingBadge() {
+  const badge = document.getElementById('cm-pending-badge');
+  if (!badge) return;
+  const count = _trackingItems.filter(i => i.estado === 'Nuevo').length;
+  if (count > 0) {
+    badge.textContent = count > 99 ? '99+' : count;
+    badge.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+async function cmLoadAndRender() {
+  try {
+    await cmLoadTrackingBoard();
+    cmRenderKPIs();
+    cmApplyFilters();
+    cmUpdatePendingBadge();
+  } catch(e) {
+    console.error('Error loading tracking board:', e);
+    document.getElementById('cm-tbody').innerHTML = `<tr><td colspan="12" class="cm-empty">Error al cargar datos: ${e.message}</td></tr>`;
+  } finally {
+    cmPopulateCursoFilter();
+    cmPopulateResponsableFilter();
+    cmRenderLowScoreBanner();
+  }
+}
+
+async function openCommentManagement() {
+  showView('view-comments');
+  // Update breadcrumb
+  const bc = document.getElementById('breadcrumb');
+  bc.innerHTML = '<button class="crumb" onclick="navTo(\'home\')">Inicio</button><span class="sep">›</span><button class="crumb active">Gestión de comentarios</button>';
+  if (!_trackingLoaded) {
+    document.getElementById('cm-tbody').innerHTML = `<tr><td colspan="12" class="cm-empty">Cargando datos desde Monday...</td></tr>`;
+    await cmLoadAndRender();
+  } else {
+    cmRenderKPIs();
+    cmPopulateCursoFilter();
+    cmPopulateResponsableFilter();
+    cmApplyFilters();
+  }
+  cmRenderLowScoreBanner();
+}
+
+async function _mQuery(query, variables) {
+  const res = await fetch("/api/monday-proxy", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(variables ? {query, variables} : {query}),
+  });
+  if (!res.ok) throw new Error(`Monday HTTP ${res.status}`);
+  const d = await res.json();
+  if (d.errors) throw new Error(JSON.stringify(d.errors));
+  return d.data;
+}
+
+async function _mFetchItems(boardId) {
+  const q1 = `query($b:ID!){boards(ids:[$b]){items_page(limit:500){cursor items{id name group{id} column_values{id text value}}}}}`;
+  let d = await _mQuery(q1, {b: boardId});
+  let page = d.boards[0].items_page;
+  let items = [...page.items];
+  let cursor = page.cursor;
+  const qN = `query($c:String!){next_items_page(limit:500,cursor:$c){cursor items{id name group{id} column_values{id text value}}}}`;
+  while (cursor) {
+    d = await _mQuery(qN, {c: cursor});
+    page = d.next_items_page;
+    items.push(...page.items);
+    cursor = page.cursor;
+  }
+  return items;
+}
+
+function _mCvMap(item) {
+  const m = {};
+  for (const cv of item.column_values) m[cv.id] = cv;
+  return m;
+}
+function _mText(m, id)  { return (m[id] && m[id].text) || ""; }
+function _mDate(m, id)  {
+  const cv = m[id]; if (!cv) return "";
+  if (cv.value) { try { return JSON.parse(cv.value).date || ""; } catch(e){} }
+  return cv.text || "";
+}
+function _mComments(m, id) {
+  const cv = m[id]; if (!cv || !cv.value) return [];
+  try { const t = JSON.parse(cv.value).text; if (t) return JSON.parse(t); } catch(e){}
+  return [];
+}
+function _mFloat(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+function _isoToDisp(iso) {
+  if (!iso) return "";
+  const [y,mo,d] = iso.split("-");
+  return `${d}/${mo}/${y}`;
+}
+
+// Sentimiento
+const _MPOS = ["excelente","perfecto","genial","fantástico","fantástica","increíble",
+  "maravilloso","maravillosa","estupendo","estupenda","muy bueno","muy buena","muy bien",
+  "espectacular","brillante","motivador","motivadora","muy práctico","muy útil","muy claro",
+  "muy clara","enriquecedor","inspirador","muy interesante","me ha encantado","me encantó",
+  "me encanta","muy profesional","muy didáctico","todo perfecto","10/10","notable",
+  "sobresaliente","ideal","muy satisfecho","muy satisfecha","recomendaría","muy recomendable",
+  "bien","bueno","buena","interesante","educativo","educativa","útil","claro","clara",
+  "práctico","práctica","ameno","amena","correcto","correcta","completo","completa",
+  "profesional","didáctico","entretenido","entretenida","satisfecho","satisfecha",
+  "me ha gustado","me gustó","me gusta"];
+const _MNEG = ["malo","mala","pésimo","pésima","horrible","terrible","deficiente",
+  "aburrido","aburrida","confuso","confusa","no se entiende","no entendí","no me gustó",
+  "demasiado rápido","demasiado lento","demasiado teórico","muy rápido","muy lento",
+  "muy teórico","repetitivo","repetitiva","falta","faltan","insuficiente","mejorable",
+  "poco claro","poco clara","desorganizado","no aporta","muy básico","poco práctico",
+  "no recomendaría","difícil de seguir","poco tiempo","muy denso","muy densa",
+  "desactualizado","desactualizada","muy largo","muy larga",
+  "bastante largo","bastante larga","demasiado largo","demasiado larga",
+  "algo largo","algo larga","se me ha hecho largo","se me hizo largo","se me hace largo",
+  "podría dividirse","podría estar dividido","podría estar dividida",
+  "debería dividirse","debería estar dividido","debería estar dividida",
+  "podría mejorar","se podría mejorar","habría que mejorar",
+  "podría ser más","podría ser menos","se podría","echaría en falta","echo en falta",
+  // Problemas técnicos y de contenido
+  "no funciona","no se oía","no se oye","no se escucha","no se ve",
+  "no se lee","no se leen","no carga","no abre",
+  "lento","lenta","un poco lento","un poco lenta",
+  "innecesario","innecesaria",
+  "mal maquetado","mal maquetada","mal formateado",
+  "no está completo","no estar completo","incompleto","incompleta",
+  "no sigue el formato","costado mucho","me ha costado",
+  "forzado","forzada","demasiado forzado","demasiado forzada"];
+const _MNEG_M = ["no ","nunca ","jamás ","tampoco ","pero ","aunque ","a pesar","sin embargo",
+  "pensé","pensaba","creí","creía","esperaba","imaginé","parecía","iba a ser",
+  "me alegro","por suerte","afortunadamente"];
+
+function _mNegated(text, pos) {
+  const pre = text.slice(Math.max(0, pos-55), pos);
+  return _MNEG_M.some(m => pre.includes(m));
+}
+
+function _mSentiment(text) {
+  if (!text) return "neutral";
+  const t = text.toLowerCase();
+  // Contar positivas (descartando las negadas: "no...bien" no cuenta)
+  let pos = 0;
+  for (const w of _MPOS) {
+    let idx = t.indexOf(w);
+    while (idx !== -1) {
+      if (!_mNegated(t, idx)) pos++;
+      idx = t.indexOf(w, idx+1);
+    }
+  }
+  // Contar negativas (descartando las negadas)
+  let neg = 0;
+  for (const w of _MNEG) {
+    let idx = t.indexOf(w);
+    while (idx !== -1) {
+      if (!_mNegated(t, idx)) neg++;
+      idx = t.indexOf(w, idx+1);
+    }
+  }
+  return pos > neg ? "positive" : neg > pos ? "negative" : "neutral";
+}
+
+// EGH Parte — basado en "Control producción máster EGH_actualizado.xlsx"
+// Parte 1: Liderazgo, Sostenibilidad (1.x-4.x del bloque P1), Transformación digital, Modelos
+// Parte 2: Gestión operativa — Front desk, F&B, Housekeeping, TTSS
+// Parte 3: Dirección estratégica, Ofimática, Finanzas, Comercial/Marketing, Idiomas, Diversidad
+// Tabla de orden de módulos EGH según Excel de estructura (generada automáticamente)
+const _EGH_ORDER_TABLE = [
+  ['1.1. liderazgo en entornos cambiantes', 1],
+  ['1.2. el autoconocimiento', 2],
+  ['1.3. marca personal', 3],
+  ['1.4. experiencia del empleado', 4],
+  ['1.5. liderazgo en la resolucion de conflictos', 5],
+  ['1.6. lider coach', 6],
+  ['1.7. liderazgo situacional', 7],
+  ['1.8. liderazgo influyente', 8],
+  ['1.9. liderazgo transformador', 9],
+  ['1.10. liderazgo enfocado a ventas y resultados', 10],
+  ['1.11. inteligencia emocional y gestion de estres', 11],
+  ['2.1. la sostenibilidad en empresas', 12],
+  ['2.2. la naturaleza y el medio ambiente', 13],
+  ['2.3. gastronomia sostenible', 14],
+  ['2.4. economia circular', 15],
+  ['2.5. transicion energetica y optimizacion de los recursos', 16],
+  ['2.6. retos de la sostenibilidad en destinos', 17],
+  ['2.7. la empresa y las personas', 18],
+  ['2.8. diseno de sostenibilidad', 19],
+  ['2.9. comunicacion etica', 20],
+  ['2.10. marketing y promocion en sostenibilidad', 21],
+  ['2.11. generacion de valor', 22],
+  ['2.12. sostenibilidad social', 23],
+  ['2.13. rsc', 24],
+  ['2.14. casos de exito en sostenibilidad', 25],
+  ['2.15. sostenibilidad en la aviacion', 26],
+  ['3.1. introduccion a la transformacion digital', 27],
+  ['3.2. las personas, claves del exito', 28],
+  ['3.3. fundamentos de la digitalizacion', 29],
+  ['3.4. negocio vs tecnologia', 30],
+  ['3.5. tecnologia aplicada a la gestion de un activo', 31],
+  ['3.6. tecnologia aplicada a huesped', 32],
+  ['3.7. gestion del negocio', 33],
+  ['3.8. tecnologia del futuro', 34],
+  ['3.9. plan de digitalizacion y comunicacion', 35],
+  ['3.10. smart city - transformando destinos', 36],
+  ['4.1. liderazgo humanista', 37],
+  ['4.2. liderazgo disruptivo', 38],
+  ['4.3. liderazgo vocacional', 39],
+  ['4.4. liderazgo integral', 40],
+  ['4.5. liderazgo sistemico', 41],
+  ['4.6. autoliderazgo', 42],
+  ['4.7. administracion del tiempo', 43],
+  ['4.8. gestion del absentismo', 44],
+  ['4.9. feedback', 45],
+  ['4.10. preguntas', 46],
+  ['4.11. comunicacion', 47],
+  ['1.1. introduccion al departamento y sus funciones', 48],
+  ['1.2. pautas basicas de atencion al cliente', 49],
+  ['1.3. guest experience', 50],
+  ['1.4. reputacion online & e-wom', 51],
+  ['1.5. customer experience', 52],
+  ['1.6. transformacion digital', 53],
+  ['1.7. las ventas en front desk', 54],
+  ['1.8. ia aplicada a front desk', 55],
+  ['1.9. administracion', 56],
+  ['1.10. ia aplicada a administracion', 57],
+  ['2.1. compras y gestion de stock', 58],
+  ['2.2. cocina', 59],
+  ['2.2a. procesos de cocina', 60],
+  ['2.2b. buffet y show cooking', 61],
+  ['2.2c. estrategias visuales de buffet', 62],
+  ['2.2d. show cooking', 63],
+  ['2.2e. cocinas del mundo', 64],
+  ['2.2f. pasteleria', 65],
+  ['2.2g. alimentacion responsable, saludable y sostenible', 66],
+  ['2.3. bar y comedor', 67],
+  ['2.3a. procesos de bar, comedor y room service', 68],
+  ['2.3b. cafe, cocteles, smoothies y cerveza', 69],
+  ['2.3c. el mundo de los vinos', 70],
+  ['2.4. eventos', 71],
+  ['2.5. oferta gastronomica', 72],
+  ['2.5a. desarrollo y marketing de la oferta gastronomica', 73],
+  ['2.5b. tematizacion y diseno de espacios', 74],
+  ['2.6. appcc y seguridad alimentaria', 75],
+  ['2.7. mantenimiento', 76],
+  ['2.8. calidad y esg', 77],
+  ['2.9. casos practicos', 78],
+  ['2.10. ia aplicada a f&b', 79],
+  ['2.11. presupuestos hoteleros', 80],
+  ['2.12. finanzas aplicadas al departamento de f&b', 81],
+  ['3.1. rol housekeeping manager y experiencia huesped', 82],
+  ['3.2. comunicacion interdepartamental', 83],
+  ['3.3. gestion operativa de housekeeping', 84],
+  ['3.4. control de lavanderia, lenceria e inventarios', 85],
+  ['3.5. mice y bodas', 86],
+  ['3.6. safety & security', 87],
+  ['3.7. gestion de plantilla del personal de housekeeping', 88],
+  ['3.8. derecho laboral para gobernantas', 89],
+  ['3.9. ciclo de vida laboral', 90],
+  ['3.10. procesos', 91],
+  ['3.11. operaciones basicas', 92],
+  ['3.12. transformacion digital', 93],
+  ['3.13. ia aplicada a housekeeping', 94],
+  ['3.14. presupuestos aplicados a housekeeping', 95],
+  ['3.15. finanzas aplicadas a housekeeping', 96],
+  ['4.1. conceptos basicos y compliance en el hotel', 97],
+  ['4.2. habilidades higienico-sanitarias', 98],
+  ['4.3. auditorias externas', 99],
+  ['4.4. habilidades y destrezas en las instalaciones', 100],
+  ['4.5. transformacion digital', 101],
+  ['4.6. ia aplicada a ttss', 102],
+  ['1.1. business plan, leyes, modelos de gestion, nuevos modelos de alojamiento', 103],
+  ['1.2. conceptualizacion y reposicionamiento', 104],
+  ["1.3. la vision de los ceo's, directivos hoteleros y fondos", 105],
+  ['2.1. la transformacion digital', 106],
+  ['2.2. herramientas colaborativas 2.0 (dropbox, google drive, onedrive)', 107],
+  ['2.3. gestion de base de datos y creacion de graficos (excel, numbers, power bi)', 108],
+  ['2.4. creacion de presentaciones (powerpoint, prezi, genially)', 109],
+  ['2.5. inteligencia artificial (chatgpt, canva, tome, gemini, bing)', 110],
+  ['2.6. herramientas de organizacion y comunicacion (asana, trello, slack, teams)', 111],
+  ['2.7. ciberseguridad', 112],
+  ['2.8. redes sociales', 113],
+  ['2.9. sostenibilidad', 114],
+  ['3.1. finanzas hoteleras', 115],
+  ['4.1. segmentacion de clientes', 116],
+  ['4.2. experiencia de cliente', 117],
+  ['4.3. conocimiento de la herramienta disc', 118],
+  ['4.4. tecnicas de venta: como aumentar las ventas en el hotel', 119],
+  ['4.5. sostenibilidad enfocada a ventas', 120],
+  ['4.6. plan y presupuesto de marketing', 121],
+  ['4.7. marketing partnerships', 122],
+  ['4.8. influencer marketing y gestion de contenidos', 124],
+  ['4.9. marketing y comercializacion spa & wellness', 125],
+  ['4.10. revenue management f&b', 126],
+  ['4.11. tecnologia para la distribucion hotelera', 127],
+  ['4.12. marketing relacional y fidelizacion', 128],
+  ['4.13. digitalizacion e inteligencia artificial para la comercializacion hotelera', 129],
+  ['4.14. segmento lujo en el sector turistico', 130],
+  ['4.15. el golf: conociendo al cliente y diseno del producto', 131],
+  ['4.16. marketing experiencial y emocional', 132],
+  ['4.17. negociacion b2b y b2c', 133],
+  ['5.1. formulas basicas de comunicacion', 134],
+  ['5.2. formas de interaccion', 135],
+  ['5.3. interacciones cotidianas', 136],
+  ['5.4. complaints', 137],
+  ['5.5. numeros y horas', 138],
+  ['5.6. preguntas y respuestas', 139],
+  ['5.7. recomendaciones a clientes', 140],
+  ['5.8. peticiones especiales de clientes', 141],
+  ['6.1. ingles enfocado a housekeeping & mantenimiento', 142],
+  ['6.2. ingles enfocado a restaurante & bar', 143],
+  ['6.3. recepcion informal y areas comunes', 144],
+  ['6.4. atencion al cliente en situaciones especiales', 145],
+  ['6.5. the guest journey: de la reserva a la resena', 146],
+  ['6.6. hablar con diferentes huespedes: registros y acentos', 147],
+  ['6.7. la experiencia de lujo y conserjeria', 148],
+  ['6.8. culturas de habla inglesa y expectativas de los huespedes', 149],
+  ['6.9. optimiza la experiencia del cliente', 150],
+  ['6.10. diferentes canales de comunicacion', 151],
+  ['6.11. resumen de tiempos verbales', 152],
+  ['6.12. the english challenge', 153],
+  ['7.1. liderazgo intercultural: la competencia profesional imprescindible', 154],
+  ['7.2. intergeneracional talento joven', 155],
+  ['7.3. talento senior', 156],
+  ['7.4. personas con discapacidad', 157],
+  ['7.5. impacto de la menopausia en el trabajo', 158],
+  ['7.6. lgtbiq+', 159],
+  ['7.7. planificacion, atraccion, captacion e integracion del talento en hoteleria', 160],
+  ['7.8. integracion, desarrollo y estrategias de retencion', 161],
+];
+
+// Busca el orden del Excel para un nombre de módulo EGH cargado desde Monday
+function _mEghOrder(mod) {
+  const norm = t => t.toLowerCase()
+    .replace(/[áàäâ]/g,"a").replace(/[éèëê]/g,"e").replace(/[íìïî]/g,"i")
+    .replace(/[óòöô]/g,"o").replace(/[úùüû]/g,"u").replace(/ñ/g,"n").replace(/ç/g,"c")
+    .replace(/\s+/g," ").trim();
+  const key = norm(mod);
+  // 1. Coincidencia exacta
+  for (const [name, order] of _EGH_ORDER_TABLE) {
+    if (name === key) return order;
+  }
+  // 2. Cobertura: todas las palabras del módulo de Monday aparecen en la entrada del Excel
+  const keyPrefix = (key.match(/^(\d+[\.\d]*[a-z]?)\.?\s/) || [])[1];
+  const keyWords = new Set(key.replace(/[^\w\s]/g,"").split(" ").filter(w => w && w !== keyPrefix));
+  if (!keyWords.size) return null;
+  let best = null, bestScore = 0;
+  for (const [name, order] of _EGH_ORDER_TABLE) {
+    const namePrefix = (name.match(/^(\d+[\.\d]*[a-z]?)\.?\s/) || [])[1];
+    if (keyPrefix && namePrefix && keyPrefix !== namePrefix) continue;
+    const nameWords = new Set(name.replace(/[^\w\s]/g,"").split(" "));
+    const inter = [...keyWords].filter(w => nameWords.has(w)).length;
+    const score = inter / keyWords.size;
+    if (score > bestScore && score >= 0.75) { bestScore = score; best = order; }
+  }
+  return best;
+}
+
+function _mEghParte(mod, course) {
+  if (!course || (!course.includes("EGH") && !course.includes("Hospitality"))) return null;
+
+  // Fuente de verdad: derivar la Parte directamente del orden en el Excel
+  const order = _mEghOrder(mod);
+  if (order != null) {
+    if (order <= 47)  return "Parte 1";
+    if (order <= 102) return "Parte 2";
+    return "Parte 3";
+  }
+
+  // Fallback por keywords para módulos no encontrados en la tabla
+  const norm = t => t.toLowerCase()
+    .replace(/[áàäâ]/g,"a").replace(/[éèëê]/g,"e").replace(/[íìïî]/g,"i")
+    .replace(/[óòöô]/g,"o").replace(/[úùüû]/g,"u").replace(/ñ/g,"n").replace(/ç/g,"c");
+  const modN = norm(mod.trim());
+
+  const p1 = [
+    "gastronomia sostenible","naturaleza y el medio ambiente","economia circular",
+    "transicion energetica","retos de la sostenibilidad","diseno de sostenibilidad",
+    "comunicacion etica","generacion de valor","sostenibilidad social","rsc",
+    "casos de exito en sostenibilidad","sostenibilidad en la aviacion",
+    "marketing y promocion en sostenibilidad","la sostenibilidad en empresas",
+    "la empresa y las personas","fundamentos de la digitalizacion","negocio vs tecnologia",
+    "las personas, claves del exito","introduccion a la transformacion digital",
+    "smart city","plan de digitalizacion","tecnologia aplicada",
+    "autoconocimiento","marca personal","lider coach","liderazgo situacional",
+    "liderazgo influyente","liderazgo transformador","inteligencia emocional",
+    "liderazgo humanista","liderazgo disruptivo","liderazgo vocacional",
+    "liderazgo integral","liderazgo sistemico","autoliderazgo",
+    "gestion del absentismo","administracion del tiempo","experiencia del empleado",
+    "liderazgo en la resolucion","liderazgo en entornos","liderazgo enfocado",
+  ];
+  if (p1.some(k => modN.includes(k))) return "Parte 1";
+
+  const p3 = [
+    "business plan","conceptualizacion","reposicionamiento","la vision de los ceo",
+    "leyes, modelos de gestion","nuevos modelos de alojamiento",
+    "herramientas colaborativas","base de datos y creacion","creacion de graficos",
+    "creacion de presentaciones","ciberseguridad","herramientas de organizacion",
+    "finanzas hoteleras","segmentacion de clientes","herramienta disc",
+    "tecnicas de venta","plan y presupuesto de marketing","marketing partnership",
+    "influencer marketing","revenue management","distribucion hotelera",
+    "marketing relacional","segmento lujo","el golf","marketing experiencial",
+    "negociacion b2b","marketing y comercializacion",
+    "digitalizacion e inteligencia artificial para la comercializacion",
+    "aleman","ingles","liderazgo intercultural","intergeneracional",
+    "talento senior","talento joven","personas con discapacidad","menopausia","lgtb",
+    "planificacion, atraccion","integracion, desarrollo","redes sociales",
+  ];
+  if (p3.some(k => modN.includes(k))) return "Parte 3";
+
+  const p2 = [
+    "front desk","reputacion online","e-wom","customer experience","guest experience",
+    "ventas en front","ia aplicada",
+    "compras y gestion de stock","cocina","buffet","show cooking","pasteleria",
+    "alimentacion responsable","bar y comedor","room service","coctel","smoothie",
+    "cerveza","mundo de los vinos","oferta gastronomica","tematizacion",
+    "appcc","seguridad alimentaria","calidad y esg","presupuestos hoteleros",
+    "finanzas aplicadas al departamento","housekeeping","gobernanta","lavandera",
+    "mice y bodas","safety","compliance en el hotel","higienico-sanitaria",
+    "auditorias externas","habilidades y destrezas en las instalaciones",
+    "operaciones basicas","procesos de cocina","procesos de bar","f&b","ttss",
+    "mantenimiento","administracion",
+  ];
+  if (p2.some(k => modN.includes(k))) return "Parte 2";
+
+  return "Parte 1";
+}
+
+// Procesar items de UN board y volcar cursos en el objeto courses (compartido)
+function _mProcessBoard(items, col, grpMod, grpPrg, grpEnc, courses, allCompanies) {
+  const modItems  = items.filter(i => i.group.id === grpMod);
+  const progItems = items.filter(i => i.group.id === grpPrg);
+
+  const progIdx = {};
+  for (const item of progItems) {
+    const cvm  = _mCvMap(item);
+    const parts = item.name.split(" — ");
+    const k    = `${(parts[0]||"").trim()}||${(parts[1]||"").trim()}`;
+    progIdx[k] = {
+      fecha_inicio: _mDate(cvm, col.fecha_inicio),
+      fecha_fin:    _mDate(cvm, col.fecha_fin),
+      n_total:      parseInt(_mText(cvm, col.respuestas)) || 0,
+      last_iso:     _mDate(cvm, col.fecha_ultima),
+    };
+  }
+
+  const grpMap = {};
+  for (const item of modItems) {
+    const cvm   = _mCvMap(item);
+    const parts = item.name.split(" — ");
+    const cName = (parts[0]||"").trim();
+    const gName = (parts[1]||"").trim();
+    const key   = `${cName}||${gName}`;
+    const mod   = _mText(cvm, col.modulo);
+    const n     = parseInt(_mText(cvm, col.respuestas)) || 0;
+    const rawC  = _mComments(cvm, col.comentarios);
+    const comments = rawC.filter(c=>c.text).map(c=>({
+      text: c.text, student: c.student||"", sentiment: _mSentiment(c.text), requires_action: _mActionNeeded(c.text)
+    }));
+    const parte         = _mEghParte(mod, cName);
+    const content_pct   = _mFloat(_mText(cvm, col.pct_contenido));
+    const format_pct    = _mFloat(_mText(cvm, col.pct_formato));
+    const global_pct    = _mFloat(_mText(cvm, col.pct_global));
+    const last_date     = _isoToDisp(_mDate(cvm, col.fecha_ultima));
+    if (!grpMap[key]) grpMap[key] = {cName, gName, activities:[]};
+
+    // Leer formadores individuales (formador_1..6 / pct_formador_1..6)
+    const indivTrainers = [];
+    for (let i = 1; i <= 6; i++) {
+      const fname = _mText(cvm, col[`formador_${i}`]);
+      const fpct  = _mFloat(_mText(cvm, col[`pct_formador_${i}`]));
+      if (fname && fname.trim()) indivTrainers.push({name: fname.trim(), pct: fpct});
+    }
+
+    if (indivTrainers.length > 0) {
+      indivTrainers.forEach((t, idx) => {
+        const act = {
+          module: mod, trainer: t.name,
+          n: idx === 0 ? n : 0,
+          trainer_pct: t.pct,
+          content_pct: idx === 0 ? content_pct : null,
+          format_pct:  idx === 0 ? format_pct  : null,
+          global_pct,
+          comments: idx === 0 ? comments : [],
+          last_date,
+        };
+        if (idx > 0) act.n_count = false;
+        if (parte) act.egh_parte = parte;
+        const ord = _mEghOrder(mod);
+        if (ord != null) act.egh_order = ord;
+        grpMap[key].activities.push(act);
+      });
+    } else {
+      const act = {
+        module: mod, trainer: _mText(cvm, col.formador), n,
+        trainer_pct: _mFloat(_mText(cvm, col.pct_formador)),
+        content_pct, format_pct, global_pct, comments, last_date,
+      };
+      if (parte) act.egh_parte = parte;
+      const ord2 = _mEghOrder(mod);
+      if (ord2 != null) act.egh_order = ord2;
+      grpMap[key].activities.push(act);
+    }
+  }
+
+  for (const [key, grp] of Object.entries(grpMap)) {
+    const {cName, gName, activities} = grp;
+    const prog = progIdx[key] || {};
+    const actsN = activities.filter(a => a.n > 0);
+    const byMod = {};
+    for (const a of actsN) {
+      if (!byMod[a.module]) byMod[a.module] = [];
+      byMod[a.module].push(a);
+    }
+    const modSummaries = Object.values(byMod).map(acts => {
+      const nMax  = Math.max(...acts.map(a => a.n));
+      const nSum  = acts.reduce((s,a) => s+a.n, 0);
+      const avgG  = nSum ? acts.reduce((s,a) => s+(a.global_pct||0)*a.n, 0)/nSum : null;
+      return {n: nMax, global_pct: avgG};
+    });
+    const totalW = modSummaries.reduce((s,m) => s+m.n, 0);
+    const overallAvg = totalW
+      ? Math.round(modSummaries.reduce((s,m) => s+(m.global_pct||0)*m.n, 0) / totalW * 10) / 10
+      : null;
+    const allDates = activities.map(a=>a.last_date).filter(Boolean);
+    if (prog.last_iso) allDates.push(_isoToDisp(prog.last_iso));
+    const lastSurveyDate = allDates.sort((a,b) => {
+      const p = s => { const [d,mo,y]=s.split("/"); return new Date(y,mo-1,d); };
+      return p(b)-p(a);
+    })[0] || "";
+    if (!courses[cName]) courses[cName] = {};
+    courses[cName][gName] = {
+      group_name: gName, course_name: cName,
+      start_date: _isoToDisp(prog.fecha_inicio||""), end_date: _isoToDisp(prog.fecha_fin||""),
+      overall_avg: overallAvg, n_total: prog.n_total || totalW,
+      last_survey_date: lastSurveyDate,
+      modules_with_responses: actsN.length, total_modules: activities.length,
+      activities,
+    };
+  }
+
+  // ── Procesar items de Encuesta para extraer empresa (Cuenta empresa) ──
+  if (grpEnc && col.cuenta_empresa) {
+    const encItems = items.filter(i => i.group.id === grpEnc);
+    const moduleCompanies = {};  // "course||group||module" -> Set<empresa>
+    for (const item of encItems) {
+      const cvm = _mCvMap(item);
+      const empresa = (_mText(cvm, col.cuenta_empresa) || "").trim();
+      if (!empresa) continue;
+      const parts = item.name.split(" — ");
+      const cName = (parts[0] || "").trim();
+      const gName = _mText(cvm, col.grupo) || (parts[1] || "").trim();
+      const mod   = _mText(cvm, col.modulo) || (parts[2] || "").trim();
+      const student = _mText(cvm, col.alumno) || (parts[3] || "").trim();
+
+      // Mapa módulo → empresas
+      const modKey = `${cName}||${gName}||${mod}`;
+      if (!moduleCompanies[modKey]) moduleCompanies[modKey] = new Set();
+      moduleCompanies[modKey].add(empresa);
+
+      // Mapa alumno → empresa (global, para tracking board)
+      if (student) {
+        const stuKey = `${cName}||${gName}||${student}`.toLowerCase();
+        _studentCompanyMap[stuKey] = empresa;
+      }
+      allCompanies.add(empresa);
+    }
+
+    // Etiquetar activities y comments con empresas (acumular, no sobrescribir)
+    for (const cName of Object.keys(courses)) {
+      for (const gName of Object.keys(courses[cName])) {
+        const group = courses[cName][gName];
+        for (const act of group.activities) {
+          const modKey = `${cName}||${gName}||${act.module}`;
+          const found = moduleCompanies[modKey];
+          if (found) {
+            if (!act.companies || !act.companies.has) act.companies = new Set();
+            found.forEach(c => act.companies.add(c));
+          } else if (!act.companies) {
+            act.companies = new Set();
+          }
+          for (const c of (act.comments || [])) {
+            if (c.student && !c.empresa) {
+              const stuKey = `${cName}||${gName}||${c.student}`.toLowerCase();
+              c.empresa = _studentCompanyMap[stuKey] || "";
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Construir estructura del dashboard desde items de Monday (ambos boards)
+function _mBuild(eghItems, cursosItems) {
+  const courses = {};
+  const allCompanies = new Set();
+  _studentCompanyMap = {};
+  _mProcessBoard(eghItems, MCOL, MONDAY_GRP_MOD, MONDAY_GRP_PRG, MONDAY_GRP_ENC, courses, allCompanies);
+  if (cursosItems && cursosItems.length) {
+    _mProcessBoard(cursosItems, MCOL_CURSOS, CURSOS_GRP_MOD, CURSOS_GRP_PRG, CURSOS_GRP_ENC, courses, allCompanies);
+  }
+  const now = new Date();
+  const pad = n => String(n).padStart(2,"0");
+  return {
+    generated: `${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    courses,
+    companies: [...allCompanies].sort((a,b) => a.localeCompare(b, 'es')),
+  };
+}
+
+async function loadFromMonday() {
+  _showLoader('Cargando datos desde Monday…');
+  try {
+    // Fast path: pre-processed cache refreshed every 2h by Netlify scheduled function
+    const res = await fetch('/api/dashboard-data');
+    if (!res.ok) throw new Error(`cache-${res.status}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    DATA = data;
+    _hideLoader();
+    _initDashboard('🔄 Datos actualizados desde Monday · ' + DATA.generated);
+  } catch(cacheErr) {
+    console.warn('Caché no disponible, cargando directo desde Monday (puede tardar):', cacheErr);
+    // Slow fallback: paginate Monday directly (~5 min)
+    try {
+      const [eghItems, cursosItems] = await Promise.all([
+        _mFetchItems(MONDAY_BOARD),
+        _mFetchItems(CURSOS_BOARD),
+      ]);
+      DATA = _mBuild(eghItems, cursosItems);
+      _hideLoader();
+      _initDashboard('🔄 Datos en tiempo real desde Monday · Actualizado: ' + DATA.generated);
+    } catch(e) {
+      console.warn('Error al cargar desde Monday:', e);
+      _hideLoader();
+      _initDashboard('⚠️ No se pudo conectar con Monday — mostrando datos incrustados');
+    }
+  }
+}
+
+// ── CACHÉ MONDAY ──
+// Los datos se refrescan desde Monday cada 4 horas via Netlify Function proxy.
+// En local (file://) o con #nomonday usa los datos incrustados.
+const CACHE_KEY = 'dashboard_cache';
+const CACHE_TTL = 4 * 60 * 60 * 1000; // 4 horas en ms
+
+function _getCached() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const { ts, data } = JSON.parse(raw);
+    if (Date.now() - ts > CACHE_TTL) return null;
+    return data;
+  } catch(e) { return null; }
+}
+
+function _setCache(data) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch(e) {}
+}
+
+async function _loadAndCache() {
+  await loadFromMonday();
+  _setCache(DATA);
+}
+
+// Auto-refresh cada 4 horas mientras la página está abierta
+setInterval(() => { _loadAndCache(); }, CACHE_TTL);
+
+// ── INIT ──
+(async () => {
+  const hash       = window.location.hash;
+  const urlMatch   = hash.match(/[#&]jsonurl=([^&]+)/);
+
+  const forceInline = hash.includes('nomonday');
+  const isLocal = location.protocol === 'file:';
+
+  if (urlMatch) {
+    const fetchUrl = decodeURIComponent(urlMatch[1].trim());
+    _showLoader('Cargando datos actualizados…');
+    try {
+      const res = await fetch(fetchUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      DATA = await res.json();
+      _hideLoader();
+      _initDashboard('☁️ Datos cargados desde la nube · Actualizado: ' + DATA.generated);
+    } catch(e) {
+      _hideLoader();
+      _initDashboard('⚠️ No se pudo conectar — mostrando datos incrustados');
+    }
+  } else if (forceInline || isLocal) {
+    _initDashboard(null);     // local o #nomonday → datos incrustados
+  } else {
+    // 1) localStorage (< 4h) → instantáneo
+    // Siempre cargar desde Blobs al abrir; localStorage solo como fallback offline
+    await _loadAndCache();
+  }
+})();
+</script>
+</body>
+</html>

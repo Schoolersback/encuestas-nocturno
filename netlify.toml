@@ -1,0 +1,19 @@
+[build]
+  publish = "index"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[functions."refresh-cache-background"]
+  schedule = "0 1 * * *"
+
+[[redirects]]
+  from = "/api/monday-proxy"
+  to = "/.netlify/functions/monday-proxy"
+  status = 200
+
+[[redirects]]
+  from = "/api/dashboard-data"
+  to = "/.netlify/functions/dashboard-data"
+  status = 200

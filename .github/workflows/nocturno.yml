@@ -1,0 +1,58 @@
+name: Nocturno encuestas
+
+# Sincroniza EvolCampus -> Monday y regenera el dashboard, cada noche.
+on:
+  schedule:
+    # GitHub Actions usa SIEMPRE UTC. 23:30 UTC = 00:30 en Madrid en INVIERNO (CET, UTC+1).
+    # ⚠️ CAMBIO DE HORA: en verano (CEST, UTC+2) este cron dispara a las 01:30 de Madrid.
+    #    Si quieres 00:30 fijo todo el año, cambia a '30 22 * * *' durante el horario de verano.
+    - cron: '30 23 * * *'
+  workflow_dispatch:   # permite lanzarlo a mano desde la pestaña Actions
+
+# Evita que dos ejecuciones se solapen (el paso 6 duplica si se pisan).
+concurrency:
+  group: nocturno-encuestas
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240   # el paso 1 tardó ~70 min y el paso 2 >60 min; margen amplio
+    env:
+      MONDAY_TOKEN:         ${{ secrets.MONDAY_TOKEN }}
+      EVOLCAMPUS_KEY:       ${{ secrets.EVOLCAMPUS_KEY }}
+      EVOLCAMPUS_CLIENT_ID: ${{ secrets.EVOLCAMPUS_CLIENT_ID }}   # opcional (por defecto 21675)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      # Los pasos van EN ORDEN y uno detrás de otro. Si uno falla, el job se para
+      # y queda en rojo (GitHub envía email al autor por las ejecuciones programadas).
+      - name: "Paso 1 · Sync Cursos"
+        run: python3 -u scripts/evolcampus_monday_sync_cursos.py --sync
+
+      - name: "Paso 2 · Sync EGH"
+        run: python3 -u scripts/evolcampus_monday_sync.py --sync
+
+      - name: "Paso 3 · Link encuestas-alumnos (cursos)"
+        run: python3 -u scripts/link_encuestas_alumnos.py --board cursos
+
+      - name: "Paso 4 · Link marca matrículas"
+        run: python3 -u scripts/link_marca_matriculas.py
+
+      - name: "Paso 5 · Mirror empresa"
+        run: python3 -u scripts/sync_mirror_empresa.py
+
+      - name: "Paso 6 · Dashboard + tracking (sin paralelos)"
+        run: python3 -u scripts/monday_to_dashboard.py --sync-tracking
+
+      # Netlify NO necesita aviso: el sitio reconstruye su caché desde Monday cada 4 h
+      # (función programada en netlify.toml) y se despliega por CLI, no por git.
