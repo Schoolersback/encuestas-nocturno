@@ -2,11 +2,9 @@ name: Nocturno encuestas
 
 # Sincroniza EvolCampus -> Monday y regenera el dashboard, cada noche.
 on:
-  schedule:
-    # GitHub Actions usa SIEMPRE UTC. 23:30 UTC = 00:30 en Madrid en INVIERNO (CET, UTC+1).
-    # ⚠️ CAMBIO DE HORA: en verano (CEST, UTC+2) este cron dispara a las 01:30 de Madrid.
-    #    Si quieres 00:30 fijo todo el año, cambia a '30 22 * * *' durante el horario de verano.
-    - cron: '30 23 * * *'
+  # Lo dispara cada noche cron-job.org (00:30 Europe/Madrid, sigue el cambio de hora)
+  # con un POST a la API de GitHub (workflow_dispatch). Sin cron propio de GitHub para
+  # no lanzarlo dos veces.
   workflow_dispatch:   # permite lanzarlo a mano desde la pestaña Actions
 
 # Evita que dos ejecuciones se solapen (el paso 6 duplica si se pisan).

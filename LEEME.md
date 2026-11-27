@@ -24,10 +24,12 @@ Pestaña **Actions → "Nocturno encuestas" → Run workflow**. También corre s
 noche (ver horario abajo).
 
 ### Horario
-El cron está en **23:30 UTC = 00:30 de Madrid en invierno**. En verano (horario de
-verano, UTC+2) dispararía a la **01:30** de Madrid; si quieres 00:30 fijo todo el año,
-cambia el cron a `30 22 * * *` durante esos meses (ver comentario en
-`.github/workflows/nocturno.yml`).
+Lo lanza **cron-job.org** todos los días a las **00:30 (Europe/Madrid)**, con un `POST` a
+`https://api.github.com/repos/Schoolersback/encuestas-nocturno/actions/workflows/nocturno.yml/dispatches`,
+cuerpo `{"ref":"main"}`, cabeceras `Accept: application/vnd.github+json` y
+`Authorization: Bearer <token>`. El token es fine-grained, solo de este repo, con permiso
+*Actions: Read and write* (renovarlo antes de que caduque). El workflow no tiene cron propio
+de GitHub, para no ejecutarse dos veces.
 
 ### Orden de los pasos (nunca en paralelo)
 1. `evolcampus_monday_sync_cursos.py --sync`
