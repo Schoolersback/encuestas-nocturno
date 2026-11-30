@@ -1,18 +1,28 @@
 """
-link_encuestas_alumnos.py
+link_encuestas_alumnos.py  ·  PASO 3 del nocturno
 ─────────────────────────────────────────────────────────────────────────────
-Escribe la "Empresa - dashboard" y vincula "Alumno (rel)" en los boards de
-Encuestas, buscando el alumno en el board Alumnos por DNI.
+Dos trabajos sobre los boards de Encuestas (Cursos y EGH):
 
-Para Encuestas: Cursos rellena también la columna board_relation "Alumno (rel)"
-(board_relation_mm2fezr6) además del texto de empresa.
+  1. ENLACE con la matrícula  (lo nuevo)
+     Vincula cada encuesta con su matrícula en "Matrículas FUNDAE y Particulares"
+     emparejando por el ID de matrícula de EvolCampus:
+        encuesta.ID_Evolcampus  ==  matrícula.ID_Evolcampus (texto_1__1)
+     Sustituye a la antigua "Alumno (rel)" (board_relation_mm2fezr6), que se
+     borró del board de Cursos y hacía fallar el paso entero.
+
+  2. EMPRESA - dashboard  (texto, como antes)
+     Rellena el texto de empresa buscando el alumno en el board Alumnos por DNI.
+
+Es idempotente y de escaneo completo: por defecto solo escribe lo que falta
+(relación vacía / empresa vacía), así que sirve también de BACKFILL de la
+relación para todo el histórico. Con --force reescribe aunque ya tengan valor.
 
 Uso:
-  python3 link_encuestas_alumnos.py              # Ejecutar ambos boards
-  python3 link_encuestas_alumnos.py --dry-run    # Solo mostrar matches
-  python3 link_encuestas_alumnos.py --board egh  # Solo board EGH
-  python3 link_encuestas_alumnos.py --board cursos  # Solo board Cursos
-  python3 link_encuestas_alumnos.py --force      # Sobrescribir valores existentes
+  python3 link_encuestas_alumnos.py                 # ambos boards
+  python3 link_encuestas_alumnos.py --board cursos  # solo Cursos
+  python3 link_encuestas_alumnos.py --board egh     # solo EGH
+  python3 link_encuestas_alumnos.py --dry-run       # solo mostrar, no escribe
+  python3 link_encuestas_alumnos.py --force         # reescribe valores existentes
 ─────────────────────────────────────────────────────────────────────────────
 """
 
@@ -28,28 +38,35 @@ import argparse
 
 import os
 from secrets_env import require
+from monday_errors import abort_if_structural
 
 MONDAY_TOKEN = require("MONDAY_TOKEN")
 MONDAY_API   = "https://api.monday.com/v2"
 
-# Board IDs
-ALUMNOS_BOARD    = 1388079440
-CUENTAS_BOARD    = 1368310907
-ENCUESTAS_CURSOS = 5094417029
-ENCUESTAS_EGH    = 5093144633
+# ── Board Alumnos (para la empresa por DNI) ──
+ALUMNOS_BOARD        = 1388079440
+ALUMNOS_DNI_COL      = "texto24"            # "Número documento"
+ALUMNOS_EMPRESA_COL  = "text_mm0xmv5p"      # "Empresa actualizada" (texto directo)
 
-# Column IDs — Alumnos
-ALUMNOS_DNI_COL      = "texto24"                    # "Número documento"
-ALUMNOS_EMPRESA_COL  = "text_mm0xmv5p"              # "Empresa actualizada" (texto directo)
+# ── Boards de Matrículas (destino de la relación) ──
+# La encuesta se empareja con la matrícula por el ID de matrícula de EvolCampus,
+# guardado en la columna de texto "ID_Evolcampus" (texto_1__1) de ambos boards.
+MATRICULA_BOARDS      = [1407763206, 5030543348]   # FUNDAE y Particulares · Subvenciones
+MATRICULA_IDEVOL_COL  = "texto_1__1"               # "ID_Evolcampus" (texto)
 
-# Column IDs — Encuestas: Cursos
-CURSOS_DNI_COL       = "text_mm2fhjgw"
-CURSOS_EMPRESA_COL   = "text_mm2fc06a"             # "Empresa - dashboard" (texto)
-CURSOS_RELATION_COL  = "board_relation_mm2fezr6"   # "Alumno (rel)" → board Alumnos
+# ── Encuestas: Cursos (5094417029) ──
+CURSOS_BOARD          = 5094417029
+CURSOS_DNI_COL        = "text_mm2fhjgw"
+CURSOS_EMPRESA_COL    = "text_mm2fc06a"             # "Empresa - dashboard" (texto)
+CURSOS_IDEVOL_COL     = "text_mm5zhsjr"             # "ID_Evolcampus" (texto)
+CURSOS_MATRICULA_REL  = "board_relation_mm5p6dmp"   # "Matrículas FUNDAE y Particulares"
 
-# Column IDs — Encuestas: EGH
-EGH_DNI_COL          = "text_mm2fq73j"
-EGH_EMPRESA_COL      = "text_mm2fka7y"    # "Cuenta empresa" (texto)
+# ── Encuestas: EGH (5093144633) ──
+EGH_BOARD             = 5093144633
+EGH_DNI_COL           = "text_mm2fq73j"
+EGH_EMPRESA_COL       = "text_mm2fka7y"             # "Cuenta empresa" (texto)
+EGH_IDEVOL_COL        = "text_mm5zpvyz"             # "ID_Evolcampus" (texto)
+EGH_MATRICULA_REL     = "board_relation_mm5pgak4"   # "Matrículas FUNDAE y Particulares"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -57,7 +74,8 @@ EGH_EMPRESA_COL      = "text_mm2fka7y"    # "Cuenta empresa" (texto)
 # ══════════════════════════════════════════════════════════════════════════════
 
 def monday_query(query, variables=None, retries=3):
-    """Ejecuta una query GraphQL contra Monday.com con retry logic."""
+    """Ejecuta una query GraphQL contra Monday.com con retry logic.
+    Ante un error de ESTRUCTURA (columna inexistente...) corta el paso al momento."""
     headers = {
         "Authorization": MONDAY_TOKEN,
         "Content-Type": "application/json",
@@ -74,6 +92,7 @@ def monday_query(query, variables=None, retries=3):
             data = resp.json()
 
             if "errors" in data:
+                abort_if_structural(data["errors"], "paso 3 · enlace matrículas")
                 print(f"  ⚠️  GraphQL errors: {data['errors']}")
                 return None
             return data.get("data")
@@ -112,11 +131,7 @@ def fetch_all_items(board_id, columns_ids):
                     items {
                         id
                         name
-                        column_values(ids: %s) {
-                            id
-                            text
-                            value
-                        }
+                        column_values(ids: %s) { id text value }
                     }
                 }
             }
@@ -131,11 +146,7 @@ def fetch_all_items(board_id, columns_ids):
                         items {
                             id
                             name
-                            column_values(ids: %s) {
-                                id
-                                text
-                                value
-                            }
+                            column_values(ids: %s) { id text value }
                         }
                     }
                 }
@@ -177,46 +188,22 @@ def get_column_value(item, col_id):
     return ""
 
 
-def get_column_json(item, col_id):
-    """Extrae el valor JSON de una columna."""
-    for cv in item.get("column_values", []):
-        if cv["id"] == col_id:
-            val = cv.get("value")
-            if val:
-                try:
-                    return json.loads(val)
-                except:
-                    pass
-    return None
-
-
 def set_columns(board_id, item_id, col_values_dict):
     """Establece múltiples columnas en un item."""
     col_values = json.dumps(col_values_dict)
     query = """
     mutation ($boardId: ID!, $itemId: ID!, $colValues: JSON!) {
         change_multiple_column_values(
-            board_id: $boardId,
-            item_id: $itemId,
-            column_values: $colValues
+            board_id: $boardId, item_id: $itemId, column_values: $colValues
         ) { id }
     }
     """
-    variables = {
-        "boardId": str(board_id),
-        "itemId": str(item_id),
-        "colValues": col_values
-    }
+    variables = {"boardId": str(board_id), "itemId": str(item_id), "colValues": col_values}
     return monday_query(query, variables)
 
 
-def set_text_column(board_id, item_id, col_id, text_value):
-    """Establece un valor de texto en una columna (wrapper de set_columns)."""
-    return set_columns(board_id, item_id, {col_id: text_value})
-
-
 def is_relation_set(item, col_id):
-    """Devuelve True si la columna board_relation ya tiene un item vinculado."""
+    """True si la columna board_relation ya tiene un item vinculado."""
     for cv in item.get("column_values", []):
         if cv["id"] == col_id:
             val = cv.get("value")
@@ -224,18 +211,141 @@ def is_relation_set(item, col_id):
                 return False
             try:
                 parsed = json.loads(val)
-                linked = parsed.get("linkedPulseIds", [])
-                return len(linked) > 0
+                return len(parsed.get("linkedPulseIds", [])) > 0
             except Exception:
                 return False
     return False
 
 
 def normalize_dni(dni_str):
-    """Normaliza un DNI para comparación."""
     if not dni_str:
         return ""
     return dni_str.strip().upper().replace(" ", "").replace("-", "").replace(".", "")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# MAPAS DE REFERENCIA
+# ══════════════════════════════════════════════════════════════════════════════
+
+def build_dni_to_empresa():
+    """Mapa DNI_norm → empresa, desde el board Alumnos."""
+    print(f"\n📥 Cargando Alumnos ({ALUMNOS_BOARD}) para la empresa por DNI...")
+    alumnos = fetch_all_items(ALUMNOS_BOARD, [ALUMNOS_DNI_COL, ALUMNOS_EMPRESA_COL])
+    dni_to_empresa = {}
+    for item in alumnos:
+        dni = normalize_dni(get_column_value(item, ALUMNOS_DNI_COL))
+        if not dni:
+            continue
+        empresa = get_column_value(item, ALUMNOS_EMPRESA_COL)
+        if empresa:
+            dni_to_empresa[dni] = empresa
+    print(f"   DNIs con empresa: {len(dni_to_empresa)}")
+    return dni_to_empresa
+
+
+def build_idevol_to_matricula():
+    """Mapa ID_Evolcampus → id de ítem de matrícula, recorriendo los boards de
+    Matrículas. Si un ID aparece repetido, se queda con el primero y avisa."""
+    idevol_to_matricula = {}
+    collisions = 0
+    for board_id in MATRICULA_BOARDS:
+        print(f"\n📥 Cargando Matrículas ({board_id}) para el ID de matrícula...")
+        matriculas = fetch_all_items(board_id, [MATRICULA_IDEVOL_COL])
+        for item in matriculas:
+            idevol = get_column_value(item, MATRICULA_IDEVOL_COL)
+            if not idevol:
+                continue
+            if idevol in idevol_to_matricula:
+                collisions += 1
+                continue
+            idevol_to_matricula[idevol] = item["id"]
+    print(f"\n   ID_Evolcampus únicos mapeados a matrícula: {len(idevol_to_matricula)}")
+    if collisions:
+        print(f"   ⚠️  {collisions} ID_Evolcampus repetidos (me quedo con el primero)")
+    return idevol_to_matricula
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# PROCESAR UN BOARD DE ENCUESTAS
+# ══════════════════════════════════════════════════════════════════════════════
+
+def process_board(board_name, board_id, dni_col, empresa_col, idevol_col, rel_col,
+                  dni_to_empresa, idevol_to_matricula, dry_run=False, force=False):
+    print(f"\n{'─' * 70}")
+    print(f"📋 {board_name} ({board_id})")
+    print(f"   Relación matrícula [{rel_col}] por ID_Evolcampus + Empresa [{empresa_col}]")
+
+    items = fetch_all_items(board_id, [dni_col, empresa_col, idevol_col, rel_col])
+    print(f"   Total items: {len(items)}")
+
+    matched_rel = 0     # relaciones escritas
+    matched_emp = 0     # empresas escritas
+    no_idevol   = 0     # sin ID_Evolcampus (prog/módulo o anónima)
+    idevol_nomatch = 0  # con ID pero sin matrícula encontrada
+    skip_rel    = 0     # relación ya puesta
+    skip_emp    = 0     # empresa ya puesta / sin empresa
+    errors      = 0
+
+    for item in items:
+        col_values = {}
+
+        # ── 1. Relación con la matrícula por ID_Evolcampus ──
+        idevol = get_column_value(item, idevol_col)
+        if idevol:
+            if is_relation_set(item, rel_col) and not force:
+                skip_rel += 1
+            else:
+                matricula_id = idevol_to_matricula.get(idevol)
+                if matricula_id:
+                    col_values[rel_col] = {"item_ids": [int(matricula_id)]}
+                    matched_rel += 1
+                else:
+                    idevol_nomatch += 1
+        else:
+            no_idevol += 1
+
+        # ── 2. Empresa (texto) por DNI ──
+        dni = normalize_dni(get_column_value(item, dni_col))
+        empresa = dni_to_empresa.get(dni, "") if dni else ""
+        empresa_set = bool(get_column_value(item, empresa_col))
+        if empresa and (not empresa_set or force):
+            col_values[empresa_col] = empresa
+            matched_emp += 1
+        else:
+            skip_emp += 1
+
+        if not col_values:
+            continue
+
+        if dry_run:
+            total = matched_rel + matched_emp
+            if total <= 20:
+                parts = []
+                if rel_col in col_values: parts.append("🔗matrícula")
+                if empresa_col in col_values: parts.append(f"🏢{empresa}")
+                print(f"   ✅ {item['name'][:60]} | {' | '.join(parts)}")
+            elif total == 21:
+                print("   ...")
+        else:
+            result = set_columns(board_id, item["id"], col_values)
+            if result:
+                total = matched_rel + matched_emp
+                if total <= 20 or total % 500 == 0:
+                    print(f"   ✅ [{total}] {item['name'][:55]}")
+            else:
+                errors += 1
+                print(f"   ⚠️  Error: {item['name'][:60]}")
+            time.sleep(0.35)
+
+    print(f"\n   📊 RESUMEN {board_name} {'(DRY RUN)' if dry_run else ''}:")
+    print(f"      Items totales:            {len(items)}")
+    print(f"      Sin ID_Evolcampus:        {no_idevol}")
+    print(f"      ID sin matrícula:         {idevol_nomatch}")
+    print(f"      Relación ya puesta:       {skip_rel}")
+    print(f"      Relaciones escritas:      {matched_rel}")
+    print(f"      Empresas escritas:        {matched_emp}")
+    if not dry_run:
+        print(f"      Errores:                  {errors}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -243,198 +353,36 @@ def normalize_dni(dni_str):
 # ══════════════════════════════════════════════════════════════════════════════
 
 def main():
-    parser = argparse.ArgumentParser(description="Vincula Alumno (rel) y Empresa en Encuestas por DNI")
-    parser.add_argument("--dry-run", action="store_true", help="Solo mostrar matches sin escribir")
+    parser = argparse.ArgumentParser(
+        description="Enlaza cada encuesta con su matrícula (por ID_Evolcampus) y rellena Empresa")
+    parser.add_argument("--dry-run", action="store_true", help="Solo mostrar, no escribe")
     parser.add_argument("--board", choices=["cursos", "egh", "ambos"], default="ambos",
                         help="Board(s) a procesar (default: ambos)")
     parser.add_argument("--force", action="store_true",
-                        help="Sobrescribir aunque ya tenga valor")
+                        help="Reescribir aunque ya tenga relación/empresa")
     args = parser.parse_args()
 
-    print(f"{'🔍 DRY RUN — ' if args.dry_run else ''}Vinculando Alumno (rel) + Empresa en Encuestas")
+    print(f"{'🔍 DRY RUN — ' if args.dry_run else ''}Enlace matrícula (por ID_Evolcampus) + Empresa")
     if args.force:
-        print("⚠️  FORCE: se sobrescribirán valores existentes")
+        print("⚠️  FORCE: se reescribirán valores existentes")
     print("=" * 70)
 
-    # ── 1. Cargar items del board Alumnos (DNI + Empresa) ──
-    print(f"\n📥 Cargando Alumnos ({ALUMNOS_BOARD}) con DNI y Empresa...")
-    alumnos_items = fetch_all_items(ALUMNOS_BOARD, [ALUMNOS_DNI_COL, ALUMNOS_EMPRESA_COL])
-    print(f"   Total: {len(alumnos_items)} alumnos")
+    # Mapas compartidos
+    idevol_to_matricula = build_idevol_to_matricula()
+    dni_to_empresa      = build_dni_to_empresa()
 
-    # ── 2. Construir mapas DNI → empresa  y  DNI → item_id del alumno ──
-    dni_to_empresa   = {}
-    dni_to_alumno_id = {}
-    empty_dnis = 0
-    no_empresa = 0
-
-    for item in alumnos_items:
-        dni = normalize_dni(get_column_value(item, ALUMNOS_DNI_COL))
-        if not dni:
-            empty_dnis += 1
-            continue
-        dni_to_alumno_id[dni] = item["id"]
-        empresa = get_column_value(item, ALUMNOS_EMPRESA_COL)
-        if empresa:
-            dni_to_empresa[dni] = empresa
-        else:
-            no_empresa += 1
-
-    print(f"\n📊 Mapas DNI:")
-    print(f"   DNIs únicos:         {len(dni_to_alumno_id)}")
-    print(f"   DNIs con empresa:    {len(dni_to_empresa)}")
-    print(f"   Alumnos sin DNI:     {empty_dnis}")
-    print(f"   Alumnos sin empresa: {no_empresa}")
-
-    # ── 3. Procesar boards de Encuestas ──
     if args.board in ("cursos", "ambos"):
-        _process_cursos(args, dni_to_alumno_id, dni_to_empresa)
+        process_board("Encuestas: Cursos", CURSOS_BOARD,
+                      CURSOS_DNI_COL, CURSOS_EMPRESA_COL, CURSOS_IDEVOL_COL, CURSOS_MATRICULA_REL,
+                      dni_to_empresa, idevol_to_matricula, dry_run=args.dry_run, force=args.force)
+
     if args.board in ("egh", "ambos"):
-        _process_egh(args, dni_to_empresa)
+        process_board("Encuestas: EGH", EGH_BOARD,
+                      EGH_DNI_COL, EGH_EMPRESA_COL, EGH_IDEVOL_COL, EGH_MATRICULA_REL,
+                      dni_to_empresa, idevol_to_matricula, dry_run=args.dry_run, force=args.force)
 
-
-def _process_cursos(args, dni_to_alumno_id, dni_to_empresa):
-    """Cursos: rellena Alumno (rel) + Empresa - dashboard."""
-    print(f"\n{'─' * 70}")
-    print(f"📋 Encuestas: Cursos ({ENCUESTAS_CURSOS})")
-    print(f"   Columnas: Alumno (rel) [{CURSOS_RELATION_COL}] + Empresa [{CURSOS_EMPRESA_COL}]")
-
-    cols = [CURSOS_DNI_COL, CURSOS_EMPRESA_COL, CURSOS_RELATION_COL]
-    enc_items = fetch_all_items(ENCUESTAS_CURSOS, cols)
-    print(f"   Total items: {len(enc_items)}")
-
-    # Solo items de la sección "Por Encuesta" tienen alumno/DNI (los otros no tienen DNI)
-    matched_rel = 0
-    matched_emp = 0
-    not_found   = 0
-    no_dni      = 0
-    skip_rel    = 0
-    skip_emp    = 0
-    errors      = 0
-
-    for item in enc_items:
-        enc_dni = normalize_dni(get_column_value(item, CURSOS_DNI_COL))
-        if not enc_dni:
-            no_dni += 1
-            continue
-
-        alumno_id = dni_to_alumno_id.get(enc_dni)
-        empresa   = dni_to_empresa.get(enc_dni, "")
-
-        if not alumno_id:
-            not_found += 1
-            continue
-
-        # ¿Qué hay que actualizar?
-        rel_set     = is_relation_set(item, CURSOS_RELATION_COL)
-        empresa_set = bool(get_column_value(item, CURSOS_EMPRESA_COL))
-
-        need_rel = not rel_set or args.force
-        need_emp = (not empresa_set or args.force) and bool(empresa)
-
-        if not need_rel:
-            skip_rel += 1
-        if not need_emp:
-            skip_emp += 1
-
-        if not need_rel and not need_emp:
-            continue
-
-        # Construir el dict de columnas a actualizar
-        col_values = {}
-        if need_rel:
-            col_values[CURSOS_RELATION_COL] = {"item_ids": [int(alumno_id)]}
-            matched_rel += 1
-        if need_emp:
-            col_values[CURSOS_EMPRESA_COL] = empresa
-            matched_emp += 1
-
-        if args.dry_run:
-            parts = []
-            if need_rel:  parts.append(f"rel→alumno {alumno_id}")
-            if need_emp:  parts.append(f"empresa→{empresa}")
-            total = matched_rel + matched_emp
-            if total <= 20:
-                print(f"   ✅ {item['name'][:70]} | {' | '.join(parts)}")
-            elif total == 21:
-                print(f"   ...")
-        else:
-            result = set_columns(ENCUESTAS_CURSOS, item["id"], col_values)
-            if result:
-                total = matched_rel + matched_emp
-                if total <= 20 or total % 200 == 0:
-                    parts = []
-                    if need_rel: parts.append(f"🔗rel")
-                    if need_emp: parts.append(f"🏢{empresa}")
-                    print(f"   ✅ [{total}] {item['name'][:55]} | {' | '.join(parts)}")
-            else:
-                errors += 1
-                print(f"   ⚠️  Error: {item['name'][:60]}")
-            time.sleep(0.35)
-
-    print(f"\n   📊 RESUMEN Cursos {'(DRY RUN)' if args.dry_run else ''}:")
-    print(f"      Items totales:          {len(enc_items)}")
-    print(f"      Sin DNI (prog/módulo):  {no_dni}")
-    print(f"      DNI no encontrado:      {not_found}")
-    print(f"      Ya con relación:        {skip_rel}")
-    print(f"      Ya con empresa:         {skip_emp}")
-    print(f"      Relaciones escritas:    {matched_rel}")
-    print(f"      Empresas escritas:      {matched_emp}")
-    if not args.dry_run:
-        print(f"      Errores:                {errors}")
-
-
-def _process_egh(args, dni_to_empresa):
-    """EGH: solo rellena empresa (texto), no tiene columna de relación configurable aquí)."""
-    print(f"\n{'─' * 70}")
-    print(f"📋 Encuestas: EGH ({ENCUESTAS_EGH})")
-
-    enc_items = fetch_all_items(ENCUESTAS_EGH, [EGH_DNI_COL, EGH_EMPRESA_COL])
-    print(f"   Total items: {len(enc_items)}")
-
-    matched = 0
-    not_found = 0
-    no_dni = 0
-    already_set = 0
-    errors = 0
-
-    for item in enc_items:
-        enc_dni = normalize_dni(get_column_value(item, EGH_DNI_COL))
-        if not enc_dni:
-            no_dni += 1
-            continue
-
-        existing = get_column_value(item, EGH_EMPRESA_COL)
-        if existing and not args.force:
-            already_set += 1
-            continue
-
-        empresa = dni_to_empresa.get(enc_dni)
-        if not empresa:
-            not_found += 1
-            continue
-
-        matched += 1
-        if args.dry_run:
-            if matched <= 15:
-                print(f"   ✅ {item['name'][:80]} → {empresa}")
-        else:
-            result = set_text_column(ENCUESTAS_EGH, item["id"], EGH_EMPRESA_COL, empresa)
-            if result:
-                if matched <= 15 or matched % 100 == 0:
-                    print(f"   ✅ [{matched}] → {empresa}")
-            else:
-                errors += 1
-                print(f"   ⚠️  Error: {item['name'][:60]}")
-            time.sleep(0.4)
-
-    print(f"\n   📊 RESUMEN EGH {'(DRY RUN)' if args.dry_run else ''}:")
-    print(f"      Items:              {len(enc_items)}")
-    print(f"      Sin DNI:            {no_dni}")
-    print(f"      Ya con empresa:     {already_set}")
-    print(f"      Empresa encontrada: {matched}")
-    print(f"      DNI sin empresa:    {not_found}")
-    if not args.dry_run:
-        print(f"      Errores:            {errors}")
+    print(f"\n{'=' * 70}")
+    print("✅ Paso 3 completado")
 
 
 if __name__ == "__main__":

@@ -32,6 +32,7 @@ from datetime import datetime
 
 EVOLCAMPUS_CLIENT_ID = os.environ.get("EVOLCAMPUS_CLIENT_ID") or "21675"
 from secrets_env import require
+from monday_errors import abort_if_structural
 
 EVOLCAMPUS_KEY       = require("EVOLCAMPUS_KEY")
 EVOLCAMPUS_API       = "https://api.evolcampus.com/api/v1"
@@ -640,6 +641,7 @@ def monday_query(query, variables=None, timeout=60, retries=3):
             resp.raise_for_status()
             data = resp.json()
             if "errors" in data:
+                abort_if_structural(data["errors"], "sync cursos")
                 raise ValueError(f"Monday API error: {data['errors']}")
             return data.get("data", {})
         except Exception as e:

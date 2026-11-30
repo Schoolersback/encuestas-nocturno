@@ -31,22 +31,48 @@ cuerpo `{"ref":"main"}`, cabeceras `Accept: application/vnd.github+json` y
 *Actions: Read and write* (renovarlo antes de que caduque). El workflow no tiene cron propio
 de GitHub, para no ejecutarse dos veces.
 
-### Orden de los pasos (nunca en paralelo)
-1. `evolcampus_monday_sync_cursos.py --sync`
-2. `evolcampus_monday_sync.py --sync`
-3. `link_encuestas_alumnos.py --board cursos`
-4. `link_marca_matriculas.py`
-5. `sync_mirror_empresa.py`
+### Orden de los pasos — en DOS jobs de GitHub (el job 2 `needs` el job 1)
+**Job 1 · Sync EvolCampus**
+1. `evolcampus_monday_sync_cursos.py --sync`  ← guarda los datos + el `ID_Evolcampus`
+2. `evolcampus_monday_sync.py --sync`         ← ídem para EGH
+
+**Job 2 · Enlaces + dashboard** (solo arranca si el job 1 termina bien)
+3. `link_encuestas_alumnos.py`   ← enlaza cada encuesta con su matrícula por `ID_Evolcampus` + rellena Empresa (ambos boards)
+4. `link_marca_matriculas.py`    ← Empresa por DNI → Marca
+5. `sync_mirror_empresa.py`      ← Empresa de EGH (Cursos se omite: ya lo cubre el paso 4)
 6. `monday_to_dashboard.py --sync-tracking`  ← genera dashboard + comentarios
 
 > No hay paso de aviso a Netlify: el sitio reconstruye su caché desde Monday cada 4 h
 > (función programada en `netlify.toml`), el disparador manual exige sesión de
 > administrador y el despliegue es por CLI (no por git), así que un build hook no serviría.
 
-El paso 6 **duplica** si se solapa con otra ejecución, por eso van en serie y hay
-`concurrency` para impedir dos ejecuciones a la vez. `timeout-minutes: 240` da margen
-(hoy el paso 1 tardó ~70 min y el paso 2 >60 min). Si un paso falla, el job queda en
-rojo y GitHub avisa por email.
+Los dos jobs comparten el estado en **Monday** (no se pasan ficheros), por eso pueden
+correr en runners distintos. Cada job tiene `timeout-minutes: 350` (cerca del máximo de
+GitHub, 360) y cada paso imprime su duración en el log. El paso 6 **duplica** si se
+solapa con otra ejecución, por eso `concurrency` impide dos ejecuciones a la vez. Si un
+paso falla, el job queda en rojo y GitHub avisa por email. Un error de **estructura**
+(una columna que ya no existe) **corta ese paso al instante** con un mensaje claro, en
+vez de reintentar miles de veces.
+
+### El enlace con la matrícula (paso 3)
+Cada encuesta se cruza con su matrícula emparejando el **ID de matrícula de EvolCampus**:
+`encuesta.ID_Evolcampus` ↔ `matrícula.ID_Evolcampus` (columna `texto_1__1` en los boards
+*Matrículas FUNDAE y Particulares* 1407763206 y *Matrículas subvenciones* 5030543348), y
+se escribe en la relación `Matrículas FUNDAE y Particulares` (Cursos `board_relation_mm5p6dmp`,
+EGH `board_relation_mm5pgak4`). Sustituye a la antigua `Alumno (rel)`
+(`board_relation_mm2fezr6`), que se borró del board de Cursos y hacía fallar el paso. El
+paso 3 escanea todo y solo escribe lo que falta, así que vale también de backfill.
+
+### Backfill (encuestas de ~19-30 nov que quedaron sin ID)
+Esas encuestas se guardaron con `ID_Evolcampus` vacío (bug ya corregido). Para rellenarlas,
+cuando lo decida Javi:
+- **Relaciones con la matrícula:** las pone el propio paso 3 en cada ejecución (idempotente).
+  No hay que hacer nada aparte; o lánzalo a mano: `python3 -u scripts/link_encuestas_alumnos.py`.
+- **`ID_Evolcampus` vacío** (hay que re-sincronizar desde EvolCampus, upsert sin duplicados):
+  - Cursos (salta grupos sin cambios → hay que forzar):
+    `python3 -u scripts/evolcampus_monday_sync_cursos.py --sync --no-date-filter --force`
+  - EGH (ya reprocesa todos los grupos en cada sync):
+    `python3 -u scripts/evolcampus_monday_sync.py --sync`
 
 ## 3. Probarlo en local
 

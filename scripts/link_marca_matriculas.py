@@ -30,6 +30,7 @@ import argparse
 
 import os
 from secrets_env import require
+from monday_errors import abort_if_structural
 
 MONDAY_TOKEN = require("MONDAY_TOKEN")
 MONDAY_API   = "https://api.monday.com/v2"
@@ -76,6 +77,7 @@ def monday_query(query, variables=None, retries=4):
             resp.raise_for_status()
             data = resp.json()
             if "errors" in data:
+                abort_if_structural(data["errors"], "paso 4 · marca matrículas")
                 print(f"  ⚠️  GraphQL errors: {data['errors']}")
                 return None
             return data.get("data")

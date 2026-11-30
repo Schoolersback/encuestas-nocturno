@@ -33,6 +33,7 @@ import argparse
 
 import os
 from secrets_env import require
+from monday_errors import abort_if_structural
 
 MONDAY_TOKEN = require("MONDAY_TOKEN")
 MONDAY_API   = "https://api.monday.com/v2"
@@ -48,7 +49,7 @@ EGH_TEXT_COL       = "text_mm2fka7y"              # Columna texto "Cuenta empres
 
 # ── Board: Encuestas Cursos (5094417029) ──
 CURSOS_BOARD         = 5094417029
-CURSOS_RELATION_COLS = ["board_relation_mm2fezr6", "board_relation_mm2fs9v"]  # Dos relaciones
+CURSOS_RELATION_COLS = ["board_relation_mm2fezr6", "board_relation_mm2fs9v"]  # OBSOLETO: columnas borradas; ya no se usa (Cursos se omite)
 CURSOS_TEXT_COL      = "text_mm2fc06a"             # Columna texto "Cuenta empresa"
 
 
@@ -74,6 +75,7 @@ def monday_query(query, variables=None, retries=3):
             data = resp.json()
 
             if "errors" in data:
+                abort_if_structural(data["errors"], "paso 5 · mirror empresa")
                 print(f"  ⚠️  GraphQL errors: {data['errors']}")
                 return None
             return data.get("data")
@@ -404,13 +406,13 @@ def main():
         total_errors += e
 
     if args.board in ("cursos", "ambos"):
-        c, e = process_board(
-            "Encuestas: Cursos", CURSOS_BOARD,
-            CURSOS_RELATION_COLS, CURSOS_TEXT_COL,
-            dry_run=args.dry_run, force=args.force
-        )
-        total_copied += c
-        total_errors += e
+        # Cursos ya NO se procesa aquí: sus relaciones con Alumnos
+        # (board_relation_mm2fezr6 / mm2fs9v) se borraron del board, y la empresa
+        # de Cursos la rellena el paso 4 (link_marca_matriculas.py) por DNI → Marca.
+        print(f"\n{'─' * 70}")
+        print("⏭️  Encuestas: Cursos — omitido a propósito.")
+        print("    La empresa de Cursos la rellena el paso 4 (Marca por DNI);")
+        print("    las antiguas relaciones 'Alumno (rel)' de Cursos ya no existen.")
 
     print(f"\n{'=' * 70}")
     print(f"✅ TOTAL: {total_copied} valores copiados, {total_errors} errores")

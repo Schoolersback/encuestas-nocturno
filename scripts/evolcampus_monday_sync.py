@@ -32,6 +32,7 @@ from datetime import datetime
 
 EVOLCAMPUS_CLIENT_ID = os.environ.get("EVOLCAMPUS_CLIENT_ID") or "21675"
 from secrets_env import require
+from monday_errors import abort_if_structural
 
 EVOLCAMPUS_KEY       = require("EVOLCAMPUS_KEY")
 EVOLCAMPUS_API       = "https://api.evolcampus.com/api/v1"
@@ -493,6 +494,10 @@ def process_group_data(raw_data, group_name, course_name, subjects_map=None):
         for record in records:
             student   = record.get("name") or "Anónimo"
             student_dni = record.get("id_card") or ""
+            # ID de matrícula de EvolCampus. En encuestas anónimas viene como
+            # "anonymous" (igual que name/id_card) → lo dejamos vacío.
+            _id_enroll = record.get("id_enroll")
+            student_id_enroll = "" if _id_enroll in ("anonymous", None) else str(_id_enroll)
             questions = record.get("questions", [])
             has_answer = False
 
@@ -594,6 +599,7 @@ def process_group_data(raw_data, group_name, course_name, subjects_map=None):
                     "formador":       " / ".join(rec_formadores),
                     "alumno":         student,
                     "dni":            student_dni,
+                    "id_enroll":      student_id_enroll,
                     "pct_global":     to_pct(rec_scores_global),
                     "pct_formador":   to_pct(rec_scores_formador),
                     "pct_contenido":  to_pct(rec_scores_contenido),
@@ -705,6 +711,7 @@ def monday_query(query, variables=None):
     resp.raise_for_status()
     data = resp.json()
     if "errors" in data:
+        abort_if_structural(data["errors"], "sync EGH")
         raise ValueError(f"Monday API error: {data['errors']}")
     return data.get("data", {})
 
@@ -747,6 +754,7 @@ def monday_setup_board():
         ("asignatura",     "Asignatura",             "text"),
         ("modulo",         "Módulo",                 "text"),
         ("formador",       "Formador",               "text"),
+        ("id_enroll",      "ID_Evolcampus",          "text"),
         ("pct_global",     "% Global",               "numbers"),
         ("respuestas",     "Respuestas",             "numbers"),
         ("pct_formador",   "% Formador",             "numbers"),
@@ -909,6 +917,7 @@ def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=Fals
     add("modulo",        row.get("modulo", ""))
     add("alumno",        row.get("alumno", ""))
     add("dni",           row.get("dni", ""))
+    add("id_enroll",     row.get("id_enroll", ""))
     add("formador",      row.get("formador", ""))
     add("pct_global",    row.get("pct_global"))
     add("respuestas",    row.get("respuestas"))
