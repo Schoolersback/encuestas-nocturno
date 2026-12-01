@@ -52,7 +52,10 @@ GitHub, 360) y cada paso imprime su duración en el log. El paso 6 **duplica** s
 solapa con otra ejecución, por eso `concurrency` impide dos ejecuciones a la vez. Si un
 paso falla, el job queda en rojo y GitHub avisa por email. Un error de **estructura**
 (una columna que ya no existe) **corta ese paso al instante** con un mensaje claro, en
-vez de reintentar miles de veces.
+vez de reintentar miles de veces. El paso 3, además, tiene un **presupuesto de tiempo**
+(`PASO3_MAX_MIN`, por defecto 240, bien por debajo del `timeout-minutes: 350` del job): si
+se acerca, guarda lo hecho y sale con éxito para que corran los pasos 4-6 y el dashboard se
+actualice igual (ver «El enlace con la matrícula»).
 
 ### El enlace con la matrícula (paso 3)
 Cada encuesta se cruza con su matrícula emparejando el **ID de matrícula de EvolCampus**:
@@ -63,11 +66,27 @@ EGH `board_relation_mm5pgak4`). Sustituye a la antigua `Alumno (rel)`
 (`board_relation_mm2fezr6`), que se borró del board de Cursos y hacía fallar el paso. El
 paso 3 escanea todo y solo escribe lo que falta, así que vale también de backfill.
 
+**Rendimiento y presupuesto.** Las escrituras van **en lote** (varias en una sola petición
+a Monday), no de una en una, para que quepan en la ventana nocturna. Además el paso tiene
+un **presupuesto de tiempo**: si se acerca al límite, **guarda lo ya escrito, lo registra en
+el log y sale con éxito** para que corran los pasos 4-6 y el dashboard se actualice igual; la
+noche siguiente retoma lo que falte (es idempotente). Se ajusta con variables de entorno:
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `PASO3_MAX_MIN` | `240` | Minutos máximos del paso 3. `0` = sin límite (para el relleno manual). |
+| `PASO3_BATCH_SIZE` | `15` | Nº de escrituras por petición. |
+| `PASO3_BATCH_PAUSE` | `0.5` | Pausa (s) entre lotes (para no saturar la API). |
+
 ### Backfill (encuestas de ~19-30 nov que quedaron sin ID)
 Esas encuestas se guardaron con `ID_Evolcampus` vacío (bug ya corregido). Para rellenarlas,
 cuando lo decida Javi:
 - **Relaciones con la matrícula:** las pone el propio paso 3 en cada ejecución (idempotente).
-  No hay que hacer nada aparte; o lánzalo a mano: `python3 -u scripts/link_encuestas_alumnos.py`.
+  La primera vez el atrasado es grande (~82.000 ítems), así que conviene hacer **una pasada
+  manual sin límite de tiempo** para limpiarlo de golpe (así las noches normales ya solo
+  escriben lo nuevo):
+  `PASO3_MAX_MIN=0 python3 -u scripts/link_encuestas_alumnos.py`
+  Si se corta a media (red, etc.), vuelve a lanzarlo: retoma donde iba.
 - **`ID_Evolcampus` vacío** (hay que re-sincronizar desde EvolCampus, upsert sin duplicados):
   - Cursos (salta grupos sin cambios → hay que forzar):
     `python3 -u scripts/evolcampus_monday_sync_cursos.py --sync --no-date-filter --force`

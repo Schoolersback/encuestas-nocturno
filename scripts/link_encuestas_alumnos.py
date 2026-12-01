@@ -68,14 +68,26 @@ EGH_EMPRESA_COL       = "text_mm2fka7y"             # "Cuenta empresa" (texto)
 EGH_IDEVOL_COL        = "text_mm5zpvyz"             # "ID_Evolcampus" (texto)
 EGH_MATRICULA_REL     = "board_relation_mm5pgak4"   # "Matrículas FUNDAE y Particulares"
 
+# ── Rendimiento / presupuesto (configurable por variables de entorno) ──
+# Las escrituras se mandan EN LOTE: varias mutaciones con alias en una sola
+# petición GraphQL, en vez de una petición + sleep por ítem. Esto es lo que hace
+# que el primer relleno (decenas de miles de ítems) quepa en una noche.
+BATCH_SIZE  = int(os.environ.get("PASO3_BATCH_SIZE", "15"))    # mutaciones por petición
+BATCH_PAUSE = float(os.environ.get("PASO3_BATCH_PAUSE", "0.5"))  # pausa (s) entre lotes
+# Presupuesto de tiempo del paso completo. Si se agota, se guarda lo hecho y se
+# sale CON ÉXITO para que los pasos 4-6 corran igual (es idempotente: la próxima
+# noche retoma). 0 = sin límite (úsalo para el relleno grande manual).
+MAX_MIN     = float(os.environ.get("PASO3_MAX_MIN", "240"))
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # MONDAY API HELPERS
 # ══════════════════════════════════════════════════════════════════════════════
 
-def monday_query(query, variables=None, retries=3):
-    """Ejecuta una query GraphQL contra Monday.com con retry logic.
-    Ante un error de ESTRUCTURA (columna inexistente...) corta el paso al momento."""
+def _post(query, variables=None, retries=3):
+    """POST GraphQL con reintentos ante HTTP 429/5xx y errores de conexión.
+    Devuelve el JSON completo (con `data` y/o `errors`) o None si no hubo
+    respuesta. NO interpreta `errors`: de eso se encargan los llamantes."""
     headers = {
         "Authorization": MONDAY_TOKEN,
         "Content-Type": "application/json",
@@ -89,13 +101,7 @@ def monday_query(query, variables=None, retries=3):
         try:
             resp = requests.post(MONDAY_API, json=payload, headers=headers, timeout=60)
             resp.raise_for_status()
-            data = resp.json()
-
-            if "errors" in data:
-                abort_if_structural(data["errors"], "paso 3 · enlace matrículas")
-                print(f"  ⚠️  GraphQL errors: {data['errors']}")
-                return None
-            return data.get("data")
+            return resp.json()
         except requests.exceptions.HTTPError as e:
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries - 1:
                 wait = (attempt + 1) * 15
@@ -113,6 +119,20 @@ def monday_query(query, variables=None, retries=3):
             else:
                 print(f"  ❌ Error de conexión tras {retries} intentos: {e}")
                 raise
+    return None
+
+
+def monday_query(query, variables=None, retries=3):
+    """Ejecuta una query GraphQL contra Monday.com con retry logic.
+    Ante un error de ESTRUCTURA (columna inexistente...) corta el paso al momento."""
+    data = _post(query, variables, retries)
+    if data is None:
+        return None
+    if "errors" in data:
+        abort_if_structural(data["errors"], "paso 3 · enlace matrículas")
+        print(f"  ⚠️  GraphQL errors: {data['errors']}")
+        return None
+    return data.get("data")
 
 
 def fetch_all_items(board_id, columns_ids):
@@ -202,6 +222,68 @@ def set_columns(board_id, item_id, col_values_dict):
     return monday_query(query, variables)
 
 
+def _flush_one_by_one(board_id, batch):
+    """Escribe los ítems de un lote de uno en uno (para aislar un ítem malo).
+    Devuelve (ok, errores)."""
+    ok = err = 0
+    for item_id, col_values in batch:
+        res = set_columns(board_id, item_id, col_values)
+        if res:
+            ok += 1
+        else:
+            err += 1
+        time.sleep(0.35)
+    return ok, err
+
+
+def flush_batch(board_id, batch):
+    """Escribe un LOTE de ítems en UNA sola petición (mutaciones con alias).
+    `batch`: lista de (item_id, col_values_dict). Devuelve (ok, errores).
+
+    - Error de ESTRUCTURA (columna inexistente) → corta el paso (exit 2).
+    - Otro error de GraphQL → reintenta de uno en uno solo los alias que
+      fallaron (idempotente, no reescribe los que sí entraron).
+    - Fallo de red tras los reintentos de _post → cae a uno-a-uno."""
+    if not batch:
+        return 0, 0
+
+    decls = ["$board: ID!"]
+    body = []
+    variables = {"board": str(board_id)}
+    for k, (item_id, col_values) in enumerate(batch):
+        decls.append(f"$i{k}: ID!")
+        decls.append(f"$c{k}: JSON!")
+        body.append(
+            f"  m{k}: change_multiple_column_values("
+            f"board_id: $board, item_id: $i{k}, column_values: $c{k}) {{ id }}"
+        )
+        variables[f"i{k}"] = str(item_id)
+        variables[f"c{k}"] = json.dumps(col_values)
+    query = "mutation (" + ", ".join(decls) + ") {\n" + "\n".join(body) + "\n}"
+
+    data = _post(query, variables)
+    if data is None:
+        return _flush_one_by_one(board_id, batch)
+
+    if "errors" in data:
+        # Si es de estructura, corta el paso entero al instante.
+        abort_if_structural(data["errors"], "paso 3 · enlace matrículas (lote)")
+        # Si no, reintenta individualmente solo los alias que no entraron.
+        d = data.get("data") or {}
+        ok = 0
+        retry = []
+        for k, (item_id, col_values) in enumerate(batch):
+            if d.get(f"m{k}"):
+                ok += 1
+            else:
+                retry.append((item_id, col_values))
+        print(f"  ⚠️  {len(retry)} de {len(batch)} del lote fallaron; reintento 1 a 1")
+        ok2, err = _flush_one_by_one(board_id, retry)
+        return ok + ok2, err
+
+    return len(batch), 0
+
+
 def is_relation_set(item, col_id):
     """True si la columna board_relation ya tiene un item vinculado."""
     for cv in item.get("column_values", []):
@@ -270,7 +352,10 @@ def build_idevol_to_matricula():
 # ══════════════════════════════════════════════════════════════════════════════
 
 def process_board(board_name, board_id, dni_col, empresa_col, idevol_col, rel_col,
-                  dni_to_empresa, idevol_to_matricula, dry_run=False, force=False):
+                  dni_to_empresa, idevol_to_matricula, deadline=None,
+                  dry_run=False, force=False):
+    """Procesa un board. `deadline` = time.monotonic() tope (o None = sin tope).
+    Devuelve True si terminó todo el board, False si se cortó por presupuesto."""
     print(f"\n{'─' * 70}")
     print(f"📋 {board_name} ({board_id})")
     print(f"   Relación matrícula [{rel_col}] por ID_Evolcampus + Empresa [{empresa_col}]")
@@ -278,18 +363,18 @@ def process_board(board_name, board_id, dni_col, empresa_col, idevol_col, rel_co
     items = fetch_all_items(board_id, [dni_col, empresa_col, idevol_col, rel_col])
     print(f"   Total items: {len(items)}")
 
-    matched_rel = 0     # relaciones escritas
-    matched_emp = 0     # empresas escritas
+    matched_rel = 0     # relaciones a escribir
+    matched_emp = 0     # empresas a escribir
     no_idevol   = 0     # sin ID_Evolcampus (prog/módulo o anónima)
     idevol_nomatch = 0  # con ID pero sin matrícula encontrada
     skip_rel    = 0     # relación ya puesta
-    skip_emp    = 0     # empresa ya puesta / sin empresa
-    errors      = 0
 
+    # ── Clasificar y acumular solo lo que hay que escribir (en memoria, barato) ──
+    pending = []        # (item_id, col_values_dict, name)
     for item in items:
         col_values = {}
 
-        # ── 1. Relación con la matrícula por ID_Evolcampus ──
+        # 1. Relación con la matrícula por ID_Evolcampus
         idevol = get_column_value(item, idevol_col)
         if idevol:
             if is_relation_set(item, rel_col) and not force:
@@ -304,48 +389,70 @@ def process_board(board_name, board_id, dni_col, empresa_col, idevol_col, rel_co
         else:
             no_idevol += 1
 
-        # ── 2. Empresa (texto) por DNI ──
+        # 2. Empresa (texto) por DNI
         dni = normalize_dni(get_column_value(item, dni_col))
         empresa = dni_to_empresa.get(dni, "") if dni else ""
         empresa_set = bool(get_column_value(item, empresa_col))
         if empresa and (not empresa_set or force):
             col_values[empresa_col] = empresa
             matched_emp += 1
-        else:
-            skip_emp += 1
 
-        if not col_values:
-            continue
+        if col_values:
+            pending.append((item["id"], col_values, item.get("name", "")))
 
-        if dry_run:
-            total = matched_rel + matched_emp
-            if total <= 20:
-                parts = []
-                if rel_col in col_values: parts.append("🔗matrícula")
-                if empresa_col in col_values: parts.append(f"🏢{empresa}")
-                print(f"   ✅ {item['name'][:60]} | {' | '.join(parts)}")
-            elif total == 21:
-                print("   ...")
-        else:
-            result = set_columns(board_id, item["id"], col_values)
-            if result:
-                total = matched_rel + matched_emp
-                if total <= 20 or total % 500 == 0:
-                    print(f"   ✅ [{total}] {item['name'][:55]}")
-            else:
-                errors += 1
-                print(f"   ⚠️  Error: {item['name'][:60]}")
-            time.sleep(0.35)
+    print(f"   Pendientes de escribir:   {len(pending)}  "
+          f"(relación {matched_rel} · empresa {matched_emp})")
 
-    print(f"\n   📊 RESUMEN {board_name} {'(DRY RUN)' if dry_run else ''}:")
+    # ── Modo dry-run: muestra una muestra y no escribe ──
+    if dry_run:
+        for item_id, col_values, name in pending[:20]:
+            parts = []
+            if rel_col in col_values: parts.append("🔗matrícula")
+            if empresa_col in col_values: parts.append(f"🏢{col_values[empresa_col]}")
+            print(f"   ✅ {name[:60]} | {' | '.join(parts)}")
+        if len(pending) > 20:
+            print("   ...")
+        print(f"\n   📊 RESUMEN {board_name} (DRY RUN):")
+        print(f"      Items totales:            {len(items)}")
+        print(f"      Sin ID_Evolcampus:        {no_idevol}")
+        print(f"      ID sin matrícula:         {idevol_nomatch}")
+        print(f"      Relación ya puesta:       {skip_rel}")
+        print(f"      Relaciones a escribir:    {matched_rel}")
+        print(f"      Empresas a escribir:      {matched_emp}")
+        return True
+
+    # ── Escritura en LOTES, con presupuesto de tiempo ──
+    written = errors = 0
+    i, n = 0, len(pending)
+    next_mark = 2000
+    budget_hit = False
+    while i < n:
+        if deadline is not None and time.monotonic() >= deadline:
+            budget_hit = True
+            break
+        chunk = pending[i:i + BATCH_SIZE]
+        batch = [(item_id, col_values) for item_id, col_values, _ in chunk]
+        ok, err = flush_batch(board_id, batch)
+        written += ok
+        errors  += err
+        i += len(chunk)
+        if written >= next_mark:
+            print(f"   ✅ {written}/{n} escritas")
+            next_mark += 2000
+        time.sleep(BATCH_PAUSE)
+
+    remaining = n - i
+    print(f"\n   📊 RESUMEN {board_name}:")
     print(f"      Items totales:            {len(items)}")
     print(f"      Sin ID_Evolcampus:        {no_idevol}")
     print(f"      ID sin matrícula:         {idevol_nomatch}")
     print(f"      Relación ya puesta:       {skip_rel}")
-    print(f"      Relaciones escritas:      {matched_rel}")
-    print(f"      Empresas escritas:        {matched_emp}")
-    if not dry_run:
-        print(f"      Errores:                  {errors}")
+    print(f"      Pendientes detectados:    {n}")
+    print(f"      Escritas:                 {written}")
+    print(f"      Errores:                  {errors}")
+    if budget_hit:
+        print(f"      ⏳ Cortado por presupuesto · quedan {remaining} para la próxima")
+    return not budget_hit
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -365,24 +472,41 @@ def main():
     print(f"{'🔍 DRY RUN — ' if args.dry_run else ''}Enlace matrícula (por ID_Evolcampus) + Empresa")
     if args.force:
         print("⚠️  FORCE: se reescribirán valores existentes")
+    # Presupuesto de tiempo compartido por los dos boards (0 = sin límite).
+    deadline = None
+    if not args.dry_run and MAX_MIN > 0:
+        deadline = time.monotonic() + MAX_MIN * 60
+        print(f"⏱  Presupuesto: {MAX_MIN:.0f} min · lotes de {BATCH_SIZE} · pausa {BATCH_PAUSE}s")
     print("=" * 70)
 
     # Mapas compartidos
     idevol_to_matricula = build_idevol_to_matricula()
     dni_to_empresa      = build_dni_to_empresa()
 
+    finished = True
     if args.board in ("cursos", "ambos"):
-        process_board("Encuestas: Cursos", CURSOS_BOARD,
+        finished = process_board("Encuestas: Cursos", CURSOS_BOARD,
                       CURSOS_DNI_COL, CURSOS_EMPRESA_COL, CURSOS_IDEVOL_COL, CURSOS_MATRICULA_REL,
-                      dni_to_empresa, idevol_to_matricula, dry_run=args.dry_run, force=args.force)
+                      dni_to_empresa, idevol_to_matricula,
+                      deadline=deadline, dry_run=args.dry_run, force=args.force)
 
     if args.board in ("egh", "ambos"):
-        process_board("Encuestas: EGH", EGH_BOARD,
-                      EGH_DNI_COL, EGH_EMPRESA_COL, EGH_IDEVOL_COL, EGH_MATRICULA_REL,
-                      dni_to_empresa, idevol_to_matricula, dry_run=args.dry_run, force=args.force)
+        if not finished and deadline is not None and time.monotonic() >= deadline:
+            print("\n⏳ Presupuesto agotado antes de EGH; lo retomo la próxima noche.")
+        else:
+            finished = process_board("Encuestas: EGH", EGH_BOARD,
+                          EGH_DNI_COL, EGH_EMPRESA_COL, EGH_IDEVOL_COL, EGH_MATRICULA_REL,
+                          dni_to_empresa, idevol_to_matricula,
+                          deadline=deadline, dry_run=args.dry_run, force=args.force) and finished
 
     print(f"\n{'=' * 70}")
-    print("✅ Paso 3 completado")
+    if finished:
+        print("✅ Paso 3 completado")
+    else:
+        # Sale con éxito (exit 0) a propósito: así corren los pasos 4-6 y el
+        # dashboard se actualiza igual. Lo que falta se escribe la próxima noche.
+        print("✅ Paso 3 (parcial): guardado lo hecho dentro del presupuesto; "
+              "el resto se retoma la próxima ejecución.")
 
 
 if __name__ == "__main__":
