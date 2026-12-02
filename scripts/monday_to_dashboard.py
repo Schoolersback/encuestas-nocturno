@@ -1056,7 +1056,17 @@ def sync_comments_to_tracking_board(dashboard_data, tracking_board_id=None):
                 })
                 new_id = result.get("create_item", {}).get("id")
                 if new_id:
-                    identity_to_item[c["identity_hash"]] = new_id
+                    # Guardar con la MISMA forma {id, sig} que el mapa inicial,
+                    # para que si esta identidad se repite en el mismo run no
+                    # pete (existing["id"]) y, si el contenido es igual, se salte
+                    # sin una llamada de update redundante.
+                    identity_to_item[c["identity_hash"]] = {
+                        "id":  new_id,
+                        "sig": "{}||{}||{}".format(
+                            c["texto"], sentiment_label,
+                            "true" if c["requires_action"] else "false",
+                        ),
+                    }
                 created += 1
             except Exception as e:
                 print(f"  ✗ Error creando {item_name}: {e}")
