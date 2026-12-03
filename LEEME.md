@@ -23,6 +23,12 @@ Crea estos secretos (solo los nombres; los valores los pones tú):
 Pestaña **Actions → "Nocturno encuestas" → Run workflow**. También corre solo cada
 noche (ver horario abajo).
 
+**Solo el paso 6.** En ese mismo diálogo hay una casilla **«Lanzar SOLO el paso 6»**
+(por defecto desmarcada). Si la marcas, se **saltan los pasos 1-5** y corre únicamente el
+job `dashboard` (genera el dashboard + sincroniza comentarios). Útil para regenerar el
+dashboard sin volver a sincronizar desde EvolCampus. El disparo nocturno de cron-job.org
+no marca nada, así que sigue ejecutando todo (1→6) como siempre.
+
 ### Horario
 Lo lanza **cron-job.org** todos los días a las **00:30 (Europe/Madrid)**, con un `POST` a
 `https://api.github.com/repos/Schoolersback/encuestas-nocturno/actions/workflows/nocturno.yml/dispatches`,

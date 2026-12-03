@@ -6,6 +6,12 @@ on:
   # con un POST a la API de GitHub (workflow_dispatch). Sin cron propio de GitHub para
   # no lanzarlo dos veces.
   workflow_dispatch:   # permite lanzarlo a mano desde la pestaña Actions
+    inputs:
+      solo_paso_6:
+        description: "Lanzar SOLO el paso 6 (dashboard + comentarios); se saltan 1-5. Déjalo sin marcar para la ejecución completa 1→6."
+        type: boolean
+        default: false
+        required: false
 
 # Evita que dos ejecuciones se solapen (el paso 6 duplica si se pisan).
 # El grupo cubre TODO el workflow, así que los tres jobs de una misma ejecución
@@ -18,6 +24,8 @@ jobs:
   # ── JOB 1 · Sincronización desde EvolCampus (pasos 1-2) ──────────────────────
   evolcampus:
     name: "Sync EvolCampus (pasos 1-2)"
+    # Se salta cuando se pide SOLO el paso 6.
+    if: github.event.inputs.solo_paso_6 != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350   # cerca del máximo de GitHub (360); el paso 1 ~70 min y el 2 >60 min
     env:
@@ -55,6 +63,9 @@ jobs:
   enlaces:
     name: "Enlaces + empresa (pasos 3-5)"
     needs: evolcampus
+    # Se salta cuando se pide SOLO el paso 6. En ejecución normal, al no usar
+    # función de estado, exige que evolcampus haya ido bien (si no, se salta).
+    if: github.event.inputs.solo_paso_6 != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
@@ -97,6 +108,12 @@ jobs:
   dashboard:
     name: "Dashboard + comentarios (paso 6)"
     needs: enlaces
+    # Corre si: (a) se pidió SOLO el paso 6 (enlaces se saltó a propósito), o
+    # (b) ejecución normal y enlaces terminó bien. NO corre si enlaces falló o
+    # si evolcampus/enlaces se saltaron por un fallo previo. !cancelled() quita
+    # la exigencia implícita de que 'needs' tenga éxito, para poder arrancar
+    # cuando enlaces se saltó aposta.
+    if: ${{ !cancelled() && (github.event.inputs.solo_paso_6 == 'true' || needs.enlaces.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
