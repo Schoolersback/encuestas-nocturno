@@ -857,6 +857,16 @@ def build_dashboard_json(items, cursos_items=None):
 
 import hashlib
 import time
+from monday_errors import abort_if_structural
+
+# ── Rendimiento del paso 6 (tracking), configurable por entorno ──
+# Las escrituras van EN LOTE (varias mutaciones con alias por petición) y solo
+# se escribe lo que cambió de verdad. PASO6_MAX_MIN acota el tiempo: si se
+# agota, guarda lo hecho y DEVUELVE el control (no corta el proceso), para que
+# el dashboard HTML se siga inyectando; la próxima noche retoma (idempotente).
+PASO6_BATCH_SIZE  = int(os.environ.get("PASO6_BATCH_SIZE", "15"))
+PASO6_BATCH_PAUSE = float(os.environ.get("PASO6_BATCH_PAUSE", "0.3"))
+PASO6_MAX_MIN     = float(os.environ.get("PASO6_MAX_MIN", "300"))
 
 TRACKING_BOARD_ID = "5094293806"
 
@@ -932,6 +942,144 @@ def build_tracking_source_from_items(items, cursos_items=None):
     return {"courses": courses_out}
 
 
+def _req_checked(cvm):
+    """True si el checkbox 'requiere_accion' de un ítem existente está marcado.
+    El text de un checkbox en Monday es 'v' cuando está marcado y '' cuando no."""
+    return bool(col_text(cvm, TRACKING_COL["requiere_accion"]).strip())
+
+
+def _tracking_sig(comentario, sentimiento_label, req_bool):
+    """Firma para detectar cambios reales. Se calcula IGUAL para el ítem
+    existente y para el nuevo, con el checkbox normalizado a 1/0, para que un
+    comentario sin cambios no se reescriba cada noche."""
+    return "{}||{}||{}".format(
+        (comentario or "").strip(),
+        sentimiento_label or "",
+        "1" if req_bool else "0",
+    )
+
+
+def _post_raw(query, variables=None, retries=3):
+    """POST GraphQL que devuelve el JSON completo (data y/o errors), con
+    reintentos ante 429/5xx y errores de red. Lo usan los flushers de lote
+    para poder leer resultados parciales."""
+    headers = {
+        "Authorization": MONDAY_TOKEN,
+        "Content-Type":  "application/json",
+        "API-Version":   "2024-01",
+    }
+    payload = {"query": query}
+    if variables:
+        payload["variables"] = variables
+    for attempt in range(retries):
+        try:
+            resp = requests.post(MONDAY_API, headers=headers, json=payload, timeout=60)
+            resp.raise_for_status()
+            return resp.json()
+        except requests.exceptions.HTTPError:
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+                time.sleep((attempt + 1) * 10)
+            else:
+                raise
+        except (requests.exceptions.SSLError, requests.exceptions.ConnectionError,
+                requests.exceptions.ReadTimeout, requests.exceptions.Timeout):
+            if attempt < retries - 1:
+                time.sleep((attempt + 1) * 8)
+            else:
+                raise
+    return None
+
+
+def _flush_updates(board_id, buf):
+    """Escribe un lote de updates (item_id, col_vals_dict) en una sola petición.
+    Devuelve (ok, errores). Estructura → corta; error parcial → 1 a 1."""
+    if not buf:
+        return 0, 0
+    decls = ["$board: ID!"]
+    body = []
+    variables = {"board": str(board_id)}
+    for k, (item_id, col_vals) in enumerate(buf):
+        decls += [f"$i{k}: ID!", f"$c{k}: JSON!"]
+        body.append(f"  m{k}: change_multiple_column_values("
+                    f"board_id: $board, item_id: $i{k}, column_values: $c{k}) {{ id }}")
+        variables[f"i{k}"] = str(item_id)
+        variables[f"c{k}"] = json.dumps(col_vals)
+    query = "mutation (" + ", ".join(decls) + ") {\n" + "\n".join(body) + "\n}"
+    data = _post_raw(query, variables)
+    if data is None:
+        return _flush_updates_one_by_one(board_id, buf)
+    if "errors" in data:
+        abort_if_structural(data["errors"], "paso 6 · tracking (update en lote)")
+        d = data.get("data") or {}
+        ok = 0; retry = []
+        for k, pair in enumerate(buf):
+            if d.get(f"m{k}"): ok += 1
+            else: retry.append(pair)
+        ok2, err = _flush_updates_one_by_one(board_id, retry)
+        return ok + ok2, err
+    return len(buf), 0
+
+
+def _flush_updates_one_by_one(board_id, buf):
+    ok = err = 0
+    mut = ("mutation($b: ID!, $i: ID!, $c: JSON!) { "
+           "change_multiple_column_values(board_id: $b, item_id: $i, column_values: $c) { id } }")
+    for item_id, col_vals in buf:
+        try:
+            _post_raw(mut, {"b": str(board_id), "i": str(item_id), "c": json.dumps(col_vals)})
+            ok += 1
+        except Exception as e:
+            err += 1
+            print(f"  ✗ Error update {item_id}: {e}")
+        time.sleep(0.3)
+    return ok, err
+
+
+def _flush_creates(board_id, buf):
+    """Crea un lote de ítems (item_name, col_vals_dict) en una sola petición.
+    Devuelve (ok, errores). Estructura → corta; error parcial → 1 a 1."""
+    if not buf:
+        return 0, 0
+    decls = ["$board: ID!"]
+    body = []
+    variables = {"board": str(board_id)}
+    for k, (item_name, col_vals) in enumerate(buf):
+        decls += [f"$n{k}: String!", f"$c{k}: JSON!"]
+        body.append(f"  m{k}: create_item("
+                    f"board_id: $board, item_name: $n{k}, column_values: $c{k}) {{ id }}")
+        variables[f"n{k}"] = item_name
+        variables[f"c{k}"] = json.dumps(col_vals)
+    query = "mutation (" + ", ".join(decls) + ") {\n" + "\n".join(body) + "\n}"
+    data = _post_raw(query, variables)
+    if data is None:
+        return _flush_creates_one_by_one(board_id, buf)
+    if "errors" in data:
+        abort_if_structural(data["errors"], "paso 6 · tracking (create en lote)")
+        d = data.get("data") or {}
+        ok = 0; retry = []
+        for k, pair in enumerate(buf):
+            if d.get(f"m{k}"): ok += 1
+            else: retry.append(pair)
+        ok2, err = _flush_creates_one_by_one(board_id, retry)
+        return ok + ok2, err
+    return len(buf), 0
+
+
+def _flush_creates_one_by_one(board_id, buf):
+    ok = err = 0
+    mut = ("mutation($b: ID!, $n: String!, $c: JSON!) { "
+           "create_item(board_id: $b, item_name: $n, column_values: $c) { id } }")
+    for item_name, col_vals in buf:
+        try:
+            _post_raw(mut, {"b": str(board_id), "n": item_name, "c": json.dumps(col_vals)})
+            ok += 1
+        except Exception as e:
+            err += 1
+            print(f"  ✗ Error create {item_name[:40]}: {e}")
+        time.sleep(0.3)
+    return ok, err
+
+
 def sync_comments_to_tracking_board(dashboard_data, tracking_board_id=None):
     """Sincroniza comentarios al board de gestión con lógica UPSERT:
     - Si el comentario ya existe (por identidad alumno+módulo+grupo) → actualiza sentimiento,
@@ -958,10 +1106,13 @@ def sync_comments_to_tracking_board(dashboard_data, tracking_board_id=None):
             ih = _identity_hash(curso_v, grupo_v, modulo_v, alumno_v)
             identity_to_item[ih] = {
                 "id":  item["id"],
-                "sig": "{}||{}||{}".format(
+                # Firma normalizada (checkbox → 1/0) para que coincida con la del
+                # comentario nuevo; antes comparaba 'v'/'' contra 'true'/'false'
+                # y NUNCA casaba, así que reescribía los ~77k cada noche.
+                "sig": _tracking_sig(
                     col_text(cvm, TRACKING_COL["comentario"]),
                     col_text(cvm, TRACKING_COL["sentimiento"]),
-                    col_text(cvm, TRACKING_COL["requiere_accion"]),
+                    _req_checked(cvm),
                 ),
             }
 
@@ -998,45 +1149,32 @@ def sync_comments_to_tracking_board(dashboard_data, tracking_board_id=None):
                         "fecha":    fecha_mod,
                     })
 
-    created = updated = skipped = 0
-    mut_update = """
-    mutation($board_id: ID!, $item_id: ID!, $col_values: JSON!) {
-      change_multiple_column_values(board_id: $board_id, item_id: $item_id, column_values: $col_values) { id }
-    }
-    """
-    mut_create = """
-    mutation($board_id: ID!, $item_name: String!, $column_values: JSON!) {
-      create_item(board_id: $board_id, item_name: $item_name, column_values: $column_values) { id }
-    }
-    """
-
-    for i, c in enumerate(to_process, 1):
+    # ── Decidir qué hacer con cada comentario (solo lo que cambió) ──
+    # Se acumulan las escrituras y luego se mandan EN LOTE. Las creaciones se
+    # deduplican por identidad dentro del run (se queda la última versión), así
+    # que una identidad nueva repetida no se crea dos veces.
+    skipped = 0
+    to_update = []            # (item_id, col_vals_dict)
+    create_by_ih = {}         # identity_hash → (item_name, col_vals_dict)
+    for c in to_process:
         item_name = c["texto"][:50] + ("..." if len(c["texto"]) > 50 else "")
         sentiment_label = SENTIMENT_LABELS.get(c["sentiment"], "Neutro")
+        req_bool = bool(c["requires_action"])
+        new_sig = _tracking_sig(c["texto"], sentiment_label, req_bool)
 
         existing = identity_to_item.get(c["identity_hash"])
-
         if existing:
-            existing_id = existing["id"]
-            req_str = "true" if c["requires_action"] else "false"
-            new_sig = "{}||{}||{}".format(c["texto"], sentiment_label, req_str)
             if new_sig == existing["sig"]:
                 skipped += 1
                 continue  # sin cambios, no llamar a la API
-            col_vals = json.dumps({
+            to_update.append((existing["id"], {
                 TRACKING_COL["comentario"]:      {"text": c["texto"]},
                 TRACKING_COL["sentimiento"]:     {"label": sentiment_label},
-                TRACKING_COL["requiere_accion"]: {"checked": req_str},
+                TRACKING_COL["requiere_accion"]: {"checked": "true" if req_bool else "false"},
                 TRACKING_COL["hash_id"]:         c["identity_hash"],
-            })
-            try:
-                monday_query(mut_update, {"board_id": board_id, "item_id": existing_id, "col_values": col_vals})
-                updated += 1
-            except Exception as e:
-                print(f"  ✗ Error actualizando {item_name}: {e}")
+            }))
         else:
-            # CREAR nuevo
-            col_vals = json.dumps({
+            create_by_ih[c["identity_hash"]] = (item_name, {
                 TRACKING_COL["curso"]:           c["curso"],
                 TRACKING_COL["grupo"]:           c["grupo"],
                 TRACKING_COL["modulo"]:          c["modulo"],
@@ -1044,35 +1182,53 @@ def sync_comments_to_tracking_board(dashboard_data, tracking_board_id=None):
                 TRACKING_COL["comentario"]:      {"text": c["texto"]},
                 TRACKING_COL["estado"]:          {"label": "Nuevo"},
                 TRACKING_COL["sentimiento"]:     {"label": sentiment_label},
-                TRACKING_COL["requiere_accion"]: {"checked": "true" if c["requires_action"] else "false"},
+                TRACKING_COL["requiere_accion"]: {"checked": "true" if req_bool else "false"},
                 TRACKING_COL["fecha_deteccion"]: {"date": c.get("fecha") or today},
                 TRACKING_COL["hash_id"]:         c["identity_hash"],
             })
-            try:
-                result = monday_query(mut_create, {
-                    "board_id": board_id,
-                    "item_name": item_name,
-                    "column_values": col_vals,
-                })
-                new_id = result.get("create_item", {}).get("id")
-                if new_id:
-                    # Guardar con la MISMA forma {id, sig} que el mapa inicial,
-                    # para que si esta identidad se repite en el mismo run no
-                    # pete (existing["id"]) y, si el contenido es igual, se salte
-                    # sin una llamada de update redundante.
-                    identity_to_item[c["identity_hash"]] = {
-                        "id":  new_id,
-                        "sig": "{}||{}||{}".format(
-                            c["texto"], sentiment_label,
-                            "true" if c["requires_action"] else "false",
-                        ),
-                    }
-                created += 1
-            except Exception as e:
-                print(f"  ✗ Error creando {item_name}: {e}")
-        time.sleep(0.3)
 
-    print(f"  ✓ {created} nuevos · {updated} actualizados · {skipped} sin cambios — total: {len(to_process)}")
+    to_create = list(create_by_ih.values())
+    total_writes = len(to_create) + len(to_update)
+    print(f"  → {len(to_create)} nuevos · {len(to_update)} a actualizar · "
+          f"{skipped} sin cambios (de {len(to_process)} comentarios)")
+
+    # ── Escritura EN LOTE, con registro de progreso y presupuesto de tiempo ──
+    deadline = time.monotonic() + PASO6_MAX_MIN * 60 if PASO6_MAX_MIN > 0 else None
+    created = updated = errors = 0
+    done = 0
+    next_mark = 2000
+    budget_hit = False
+
+    def _run(label, buf, flush):
+        nonlocal done, errors, next_mark, budget_hit
+        ok_total = 0
+        i, n = 0, len(buf)
+        while i < n:
+            if deadline is not None and time.monotonic() >= deadline:
+                budget_hit = True
+                break
+            chunk = buf[i:i + PASO6_BATCH_SIZE]
+            ok, err = flush(board_id, chunk)
+            ok_total += ok
+            errors += err
+            i += len(chunk)
+            done += len(chunk)
+            if done >= next_mark:
+                print(f"    … {done}/{total_writes} escrituras ({label})")
+                next_mark += 2000
+            time.sleep(PASO6_BATCH_PAUSE)
+        return ok_total
+
+    created = _run("nuevos", to_create, _flush_creates)
+    if not budget_hit:
+        updated = _run("updates", to_update, _flush_updates)
+
+    print(f"  ✓ {created} nuevos · {updated} actualizados · {skipped} sin cambios "
+          f"· {errors} errores — total comentarios: {len(to_process)}")
+    if budget_hit:
+        pend = total_writes - done
+        print(f"  ⏳ Cortado por presupuesto ({PASO6_MAX_MIN:.0f} min) · quedan ~{pend} "
+              f"escrituras para la próxima (idempotente; el dashboard se inyecta igual)")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

@@ -31,31 +31,48 @@ cuerpo `{"ref":"main"}`, cabeceras `Accept: application/vnd.github+json` y
 *Actions: Read and write* (renovarlo antes de que caduque). El workflow no tiene cron propio
 de GitHub, para no ejecutarse dos veces.
 
-### Orden de los pasos — en DOS jobs de GitHub (el job 2 `needs` el job 1)
+### Orden de los pasos — en TRES jobs de GitHub (cada uno `needs` el anterior)
 **Job 1 · Sync EvolCampus**
 1. `evolcampus_monday_sync_cursos.py --sync`  ← guarda los datos + el `ID_Evolcampus`
 2. `evolcampus_monday_sync.py --sync`         ← ídem para EGH
 
-**Job 2 · Enlaces + dashboard** (solo arranca si el job 1 termina bien)
+**Job 2 · Enlaces + empresa** (solo arranca si el job 1 termina bien)
 3. `link_encuestas_alumnos.py`   ← enlaza cada encuesta con su matrícula por `ID_Evolcampus` + rellena Empresa (ambos boards)
 4. `link_marca_matriculas.py`    ← Empresa por DNI → Marca
 5. `sync_mirror_empresa.py`      ← Empresa de EGH (Cursos se omite: ya lo cubre el paso 4)
+
+**Job 3 · Dashboard + comentarios** (solo arranca si el job 2 termina bien)
 6. `monday_to_dashboard.py --sync-tracking`  ← genera dashboard + comentarios
+
+> El paso 6 va en su **propio job** para tener su propia ventana de tiempo y no
+> depender de lo que consuma el paso 3.
 
 > No hay paso de aviso a Netlify: el sitio reconstruye su caché desde Monday cada 4 h
 > (función programada en `netlify.toml`), el disparador manual exige sesión de
 > administrador y el despliegue es por CLI (no por git), así que un build hook no serviría.
 
-Los dos jobs comparten el estado en **Monday** (no se pasan ficheros), por eso pueden
+Los tres jobs comparten el estado en **Monday** (no se pasan ficheros), por eso pueden
 correr en runners distintos. Cada job tiene `timeout-minutes: 350` (cerca del máximo de
 GitHub, 360) y cada paso imprime su duración en el log. El paso 6 **duplica** si se
 solapa con otra ejecución, por eso `concurrency` impide dos ejecuciones a la vez. Si un
 paso falla, el job queda en rojo y GitHub avisa por email. Un error de **estructura**
 (una columna que ya no existe) **corta ese paso al instante** con un mensaje claro, en
-vez de reintentar miles de veces. El paso 3, además, tiene un **presupuesto de tiempo**
-(`PASO3_MAX_MIN`, por defecto 240, bien por debajo del `timeout-minutes: 350` del job): si
-se acerca, guarda lo hecho y sale con éxito para que corran los pasos 4-6 y el dashboard se
-actualice igual (ver «El enlace con la matrícula»).
+vez de reintentar miles de veces. Los pasos 3 y 6, además, tienen **presupuesto de tiempo**
+(`PASO3_MAX_MIN` y `PASO6_MAX_MIN`, por defecto 240 y 300, por debajo del `timeout-minutes:
+350` del job): si se acercan, guardan lo hecho y siguen (ver «El enlace con la matrícula» y
+«El paso 6»).
+
+### El paso 6 (dashboard + comentarios)
+Genera el `datos_dashboard.json`, sincroniza los comentarios al board de tracking e inyecta
+los datos en los HTML. La sincronización de comentarios:
+- **Solo escribe lo que cambió.** Compara una firma `texto‖sentimiento‖requiere_acción`
+  (con el checkbox normalizado); si no cambió, no llama a la API. Antes comparaba mal el
+  checkbox (`v`/`''` contra `true`/`false`) y reescribía los ~77.000 comentarios cada noche.
+- **Escribe en lote** (varias mutaciones con alias por petición) y **registra el progreso**
+  (`… N/total escrituras`).
+- Tiene **presupuesto** `PASO6_MAX_MIN` (def. 300; 0 = sin límite): si se agota, guarda lo
+  hecho y **devuelve el control** (no corta el proceso), así que los HTML se inyectan igual;
+  la próxima noche retoma (idempotente). Tunables: `PASO6_BATCH_SIZE` (15), `PASO6_BATCH_PAUSE` (0,3 s).
 
 ### El enlace con la matrícula (paso 3)
 Cada encuesta se cruza con su matrícula emparejando el **ID de matrícula de EvolCampus**:

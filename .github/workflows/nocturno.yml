@@ -8,7 +8,7 @@ on:
   workflow_dispatch:   # permite lanzarlo a mano desde la pestaña Actions
 
 # Evita que dos ejecuciones se solapen (el paso 6 duplica si se pisan).
-# El grupo cubre TODO el workflow, así que los dos jobs de una misma ejecución
+# El grupo cubre TODO el workflow, así que los tres jobs de una misma ejecución
 # no colisionan con los de otra ejecución.
 concurrency:
   group: nocturno-encuestas
@@ -53,7 +53,7 @@ jobs:
   # comparten el estado en Monday (no se pasan ficheros), así que corren en runners
   # distintos sin problema.
   enlaces:
-    name: "Enlaces + dashboard (pasos 3-6)"
+    name: "Enlaces + empresa (pasos 3-5)"
     needs: evolcampus
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -90,6 +90,30 @@ jobs:
           t0=$(date +%s)
           python3 -u scripts/sync_mirror_empresa.py
           dt=$(( $(date +%s) - t0 )); echo "⏱  Paso 5 · Mirror empresa: $((dt/60)) min $((dt%60)) s"
+
+  # ── JOB 3 · Dashboard + comentarios (paso 6) ─────────────────────────────────
+  # En su PROPIO job para que tenga su propia ventana de tiempo y no dependa de
+  # lo que consuma el paso 3. needs: enlaces → corre después de los enlaces.
+  dashboard:
+    name: "Dashboard + comentarios (paso 6)"
+    needs: enlaces
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      MONDAY_TOKEN:         ${{ secrets.MONDAY_TOKEN }}
+      EVOLCAMPUS_KEY:       ${{ secrets.EVOLCAMPUS_KEY }}
+      EVOLCAMPUS_CLIENT_ID: ${{ secrets.EVOLCAMPUS_CLIENT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
 
       - name: "Paso 6 · Dashboard + tracking (sin paralelos)"
         run: |
