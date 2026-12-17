@@ -14,7 +14,7 @@ Dos trabajos sobre los boards de Encuestas (Cursos y EGH):
      Rellena el texto de empresa buscando el alumno en el board Alumnos por DNI.
 
 Es idempotente y de escaneo completo: por defecto solo escribe lo que falta
-(relación vacía / empresa vacía), así que sirve también de BACKFILL de la
+(relación vacía o distinta / empresa vacía), así que sirve también de BACKFILL de la
 relación para todo el histórico. Con --force reescribe aunque ya tengan valor.
 
 Uso:
@@ -151,7 +151,10 @@ def fetch_all_items(board_id, columns_ids):
                     items {
                         id
                         name
-                        column_values(ids: %s) { id text value }
+                        column_values(ids: %s) {
+                            id text value
+                            ... on BoardRelationValue { linked_item_ids }
+                        }
                     }
                 }
             }
@@ -166,7 +169,10 @@ def fetch_all_items(board_id, columns_ids):
                         items {
                             id
                             name
-                            column_values(ids: %s) { id text value }
+                            column_values(ids: %s) {
+                                id text value
+                                ... on BoardRelationValue { linked_item_ids }
+                            }
                         }
                     }
                 }
@@ -284,19 +290,14 @@ def flush_batch(board_id, batch):
     return len(batch), 0
 
 
-def is_relation_set(item, col_id):
-    """True si la columna board_relation ya tiene un item vinculado."""
+def linked_ids(item, col_id):
+    """Ids (texto) de los items vinculados en una columna board_relation.
+    Monday devuelve SIEMPRE `text` y `value` vacíos en este tipo de columna:
+    lo vinculado solo se lee por `linked_item_ids`."""
     for cv in item.get("column_values", []):
         if cv["id"] == col_id:
-            val = cv.get("value")
-            if not val:
-                return False
-            try:
-                parsed = json.loads(val)
-                return len(parsed.get("linkedPulseIds", [])) > 0
-            except Exception:
-                return False
-    return False
+            return [str(x) for x in (cv.get("linked_item_ids") or [])]
+    return []
 
 
 def normalize_dni(dni_str):
@@ -377,15 +378,14 @@ def process_board(board_name, board_id, dni_col, empresa_col, idevol_col, rel_co
         # 1. Relación con la matrícula por ID_Evolcampus
         idevol = get_column_value(item, idevol_col)
         if idevol:
-            if is_relation_set(item, rel_col) and not force:
+            matricula_id = idevol_to_matricula.get(idevol)
+            if not matricula_id:
+                idevol_nomatch += 1
+            elif linked_ids(item, rel_col) == [str(matricula_id)] and not force:
                 skip_rel += 1
             else:
-                matricula_id = idevol_to_matricula.get(idevol)
-                if matricula_id:
-                    col_values[rel_col] = {"item_ids": [int(matricula_id)]}
-                    matched_rel += 1
-                else:
-                    idevol_nomatch += 1
+                col_values[rel_col] = {"item_ids": [int(matricula_id)]}
+                matched_rel += 1
         else:
             no_idevol += 1
 

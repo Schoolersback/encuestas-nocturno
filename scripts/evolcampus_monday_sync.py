@@ -33,6 +33,7 @@ from datetime import datetime
 EVOLCAMPUS_CLIENT_ID = os.environ.get("EVOLCAMPUS_CLIENT_ID") or "21675"
 from secrets_env import require
 from monday_errors import abort_if_structural
+from monday_diff import CurrentValues
 
 EVOLCAMPUS_KEY       = require("EVOLCAMPUS_KEY")
 EVOLCAMPUS_API       = "https://api.evolcampus.com/api/v1"
@@ -902,7 +903,7 @@ def preload_program_dates(board_id, group_programa_id, fecha_col_id):
     return dates_map
 
 
-def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=False, items_cache=None):
+def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=False, items_cache=None, current=None):
     """
     Crea o actualiza un ítem en Monday.
     Si se pasa items_cache (dict {name: id}), evita la búsqueda individual por nombre.
@@ -981,6 +982,9 @@ def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=Fals
             items = _search_items(item_name_legacy)
         item_id = items[0]["id"] if items else None
 
+    if item_id and current is not None and current.unchanged(item_id, col_values):
+        return
+
     if item_id:
         q_update = """
         mutation($board_id: ID!, $item_id: ID!, $col_values: JSON!) {
@@ -990,6 +994,8 @@ def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=Fals
         }
         """
         monday_query(q_update, {"board_id": board_id, "item_id": item_id, "col_values": col_values_str})
+        if current is not None:
+            current.record(item_id, col_values)
         print(f"    ↻ Actualizado: {item_name}")
     else:
         q_create = """
@@ -1168,6 +1174,9 @@ def mode_sync(dry_run=False, filter_course=None):
 
     failed_groups = []
 
+    # Estado actual en Monday, para escribir solo lo que cambia
+    current = CurrentValues(monday_query, col_ids) if items_cache else None
+
     print("\n[1] Obteniendo grupos de EvolCampus...")
     all_groups = get_all_groups()
     print(f"  {len(all_groups)} grupos encontrados")
@@ -1218,15 +1227,22 @@ def mode_sync(dry_run=False, filter_course=None):
                 print(f"  ⏭ Sin cambios desde {evol_fecha}, omitiendo")
                 continue
 
+            if current is not None:
+                base = f"{course_clean} — {group_name}"
+                names = [base] + [f"{base} — {m['modulo']}" for m in module_rows]
+                names += [f"{base} — {e['modulo']} — {e.get('alumno') or 'Anónimo'}" for e in individual_rows]
+                current.load(items_cache.get(n) or items_cache.get(n.replace(" — ", "  — ", 1))
+                             for n in names)
+
             # Sección Por Programa
             monday_upsert_item(board_id, group_programa_id, item_name_prog,
-                               col_ids, program_row, dry_run, items_cache)
+                               col_ids, program_row, dry_run, items_cache, current)
 
             # Sección Por Módulo
             for mod_row in module_rows:
                 item_name_mod = f"{course_clean} — {group_name} — {mod_row['modulo']}"
                 monday_upsert_item(board_id, group_modulo_id, item_name_mod,
-                                   col_ids, mod_row, dry_run, items_cache)
+                                   col_ids, mod_row, dry_run, items_cache, current)
 
             # Sección Por Encuesta (registros individuales)
             if group_encuesta_id:
@@ -1234,7 +1250,7 @@ def mode_sync(dry_run=False, filter_course=None):
                     alumno = enc_row.get("alumno") or "Anónimo"
                     item_name_enc = f"{course_clean} — {group_name} — {enc_row['modulo']} — {alumno}"
                     monday_upsert_item(board_id, group_encuesta_id, item_name_enc,
-                                       col_ids, enc_row, dry_run, items_cache)
+                                       col_ids, enc_row, dry_run, items_cache, current)
 
         except Exception as e:
             # Cualquier fallo (timeout, conexión, 502/503...) → reintento final,
@@ -1262,23 +1278,25 @@ def mode_sync(dry_run=False, filter_course=None):
                 subjects_map = build_subjects_map(courses_data, course)
                 program_row, module_rows, individual_rows = process_group_data(raw, group_name, course, subjects_map)
                 monday_upsert_item(board_id, group_programa_id, f"{course_clean} — {group_name}",
-                                   col_ids, program_row, dry_run, items_cache)
+                                   col_ids, program_row, dry_run, items_cache, current)
                 for mod_row in module_rows:
                     monday_upsert_item(board_id, group_modulo_id,
                                        f"{course_clean} — {group_name} — {mod_row['modulo']}",
-                                       col_ids, mod_row, dry_run, items_cache)
+                                       col_ids, mod_row, dry_run, items_cache, current)
                 if group_encuesta_id:
                     for enc_row in individual_rows:
                         alumno = enc_row.get("alumno") or "Anónimo"
                         monday_upsert_item(board_id, group_encuesta_id,
                                            f"{course_clean} — {group_name} — {enc_row['modulo']} — {alumno}",
-                                           col_ids, enc_row, dry_run, items_cache)
+                                           col_ids, enc_row, dry_run, items_cache, current)
                 retried += 1
             except Exception as e2:
                 print(f"    ✗ Reintento fallido para {group_name}: {e2}")
         if retried:
             print(f"  ✓ {retried} grupo(s) recuperado(s) en el reintento")
 
+    if current is not None:
+        print(f"\n  Ítems actualizados: {current.written} · sin cambios, no se reescriben: {current.skipped}")
     print(f"\n  ✓ Sync completado {'(simulado)' if dry_run else ''}")
 
     # ── Paso final: enlazar "Cuenta empresa" por DNI ──────────────────────────

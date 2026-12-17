@@ -33,6 +33,7 @@ from datetime import datetime
 EVOLCAMPUS_CLIENT_ID = os.environ.get("EVOLCAMPUS_CLIENT_ID") or "21675"
 from secrets_env import require
 from monday_errors import abort_if_structural
+from monday_diff import CurrentValues
 
 EVOLCAMPUS_KEY       = require("EVOLCAMPUS_KEY")
 EVOLCAMPUS_API       = "https://api.evolcampus.com/api/v1"
@@ -856,7 +857,7 @@ def preload_program_dates(board_id, group_programa_id, fecha_col_id, fecha_dt_co
     return dates_map
 
 
-def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=False, items_cache=None):
+def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=False, items_cache=None, current=None):
     """Crea o actualiza un ítem en Monday.
     Si se pasa items_cache (dict {name: id}), se evita la búsqueda por nombre (más rápido)."""
     if len(item_name) > 255:
@@ -923,6 +924,9 @@ def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=Fals
             print(f"    ⚠️  No se pudo buscar ítem existente '{item_name}': {e} — SALTANDO para evitar duplicado")
             return
 
+    if item_id and current is not None and current.unchanged(item_id, col_values):
+        return
+
     if item_id:
         q_update = """
         mutation($board_id: ID!, $item_id: ID!, $col_values: JSON!) {
@@ -932,6 +936,8 @@ def monday_upsert_item(board_id, group_id, item_name, col_ids, row, dry_run=Fals
         }
         """
         monday_query(q_update, {"board_id": board_id, "item_id": item_id, "col_values": col_values_str})
+        if current is not None:
+            current.record(item_id, col_values)
         print(f"    ↻ Actualizado: {item_name}")
     else:
         q_create = """
@@ -1119,6 +1125,9 @@ def mode_sync(dry_run=False, year=None, filter_course=None, no_date_filter=False
     skipped_group  = 0
     failed_groups  = []
 
+    # Estado actual en Monday, para escribir solo lo que cambia
+    current = CurrentValues(monday_query, col_ids) if items_cache else None
+
     for g in all_groups:
         group_id   = g["group_id"]
         group_name = g["group_name"]
@@ -1175,9 +1184,15 @@ def mode_sync(dry_run=False, year=None, filter_course=None, no_date_filter=False
                 print(f"  ⏭ Sin cambios desde {monday_dt}, omitiendo")
                 continue
 
+            if current is not None:
+                base = f"{course_clean} — {group_name}"
+                names = [base] + [f"{base} — {m['modulo']}" for m in module_rows]
+                names += [f"{base} — {e['modulo']} — {e.get('alumno') or 'Anónimo'}" for e in individual_rows]
+                current.load(items_cache.get(n[:255]) for n in names)
+
             # Sección Por Programa
             monday_upsert_item(board_id, group_programa_id, item_name_prog,
-                               col_ids, program_row, dry_run, items_cache)
+                               col_ids, program_row, dry_run, items_cache, current)
 
             # Sección Por Módulo — deduplicamos por nombre de ítem
             seen_mod = {}
@@ -1189,7 +1204,7 @@ def mode_sync(dry_run=False, year=None, filter_course=None, no_date_filter=False
                 print(f"    ⚡ {dup_mod} módulos duplicados eliminados")
             for item_name_mod, mod_row in seen_mod.items():
                 monday_upsert_item(board_id, group_modulo_id, item_name_mod,
-                                   col_ids, mod_row, dry_run, items_cache)
+                                   col_ids, mod_row, dry_run, items_cache, current)
 
             # Sección Por Encuesta — deduplicamos por nombre de ítem
             if group_encuesta_id:
@@ -1203,7 +1218,7 @@ def mode_sync(dry_run=False, year=None, filter_course=None, no_date_filter=False
                     print(f"    ⚡ {dup_enc} encuestas duplicadas eliminadas")
                 for item_name_enc, enc_row in seen_enc.items():
                     monday_upsert_item(board_id, group_encuesta_id, item_name_enc,
-                                       col_ids, enc_row, dry_run, items_cache)
+                                       col_ids, enc_row, dry_run, items_cache, current)
 
             # Borrar ítems planos obsoletos de módulos ahora desglosados por tema
             purge_superseded_plain_items(board_id, group_modulo_id, group_encuesta_id,
@@ -1236,13 +1251,13 @@ def mode_sync(dry_run=False, year=None, filter_course=None, no_date_filter=False
                     continue
                 program_row, module_rows, individual_rows = process_group_data(raw, group_name, course)
                 monday_upsert_item(board_id, group_programa_id, f"{course_clean} — {group_name}",
-                                   col_ids, program_row, dry_run, items_cache)
+                                   col_ids, program_row, dry_run, items_cache, current)
                 seen_mod = {}
                 for mod_row in module_rows:
                     seen_mod[f"{course_clean} — {group_name} — {mod_row['modulo']}"] = mod_row
                 for item_name_mod, mod_row in seen_mod.items():
                     monday_upsert_item(board_id, group_modulo_id, item_name_mod,
-                                       col_ids, mod_row, dry_run, items_cache)
+                                       col_ids, mod_row, dry_run, items_cache, current)
                 if group_encuesta_id:
                     seen_enc = {}
                     for enc_row in individual_rows:
@@ -1250,7 +1265,7 @@ def mode_sync(dry_run=False, year=None, filter_course=None, no_date_filter=False
                         seen_enc[f"{course_clean} — {group_name} — {enc_row['modulo']} — {alumno}"] = enc_row
                     for item_name_enc, enc_row in seen_enc.items():
                         monday_upsert_item(board_id, group_encuesta_id, item_name_enc,
-                                           col_ids, enc_row, dry_run, items_cache)
+                                           col_ids, enc_row, dry_run, items_cache, current)
                 purge_superseded_plain_items(board_id, group_modulo_id, group_encuesta_id,
                                              course_clean, group_name, module_rows,
                                              individual_rows, items_cache, dry_run)
@@ -1261,6 +1276,8 @@ def mode_sync(dry_run=False, year=None, filter_course=None, no_date_filter=False
         if retried:
             print(f"  ✓ {retried} grupo(s) recuperado(s) en el reintento")
 
+    if current is not None:
+        print(f"\n  Ítems actualizados: {current.written} · sin cambios, no se reescriben: {current.skipped}")
     print(f"\n  ✓ Sync completado — {synced} grupos sincronizados {'(simulado)' if dry_run else ''}")
     print(f"     (omitidos: {skipped_course} cursos excluidos, {skipped_group} grupos matrícula abierta)")
 
