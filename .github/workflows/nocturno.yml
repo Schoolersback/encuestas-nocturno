@@ -61,7 +61,7 @@ jobs:
   # comparten el estado en Monday (no se pasan ficheros), así que corren en runners
   # distintos sin problema.
   enlaces:
-    name: "Enlaces + empresa (pasos 3-5)"
+    name: "Enlaces + empresa (paso 3)"
     needs: evolcampus
     # Se salta cuando se pide SOLO el paso 6. En ejecución normal, al no usar
     # función de estado, exige que evolcampus haya ido bien (si no, se salta).
@@ -89,18 +89,6 @@ jobs:
           t0=$(date +%s)
           python3 -u scripts/link_encuestas_alumnos.py
           dt=$(( $(date +%s) - t0 )); echo "⏱  Paso 3 · Enlace matrículas: $((dt/60)) min $((dt%60)) s"
-
-      - name: "Paso 4 · Marca matrículas"
-        run: |
-          t0=$(date +%s)
-          python3 -u scripts/link_marca_matriculas.py
-          dt=$(( $(date +%s) - t0 )); echo "⏱  Paso 4 · Marca matrículas: $((dt/60)) min $((dt%60)) s"
-
-      - name: "Paso 5 · Mirror empresa (EGH)"
-        run: |
-          t0=$(date +%s)
-          python3 -u scripts/sync_mirror_empresa.py
-          dt=$(( $(date +%s) - t0 )); echo "⏱  Paso 5 · Mirror empresa: $((dt/60)) min $((dt%60)) s"
 
   # ── JOB 3 · Dashboard + comentarios (paso 6) ─────────────────────────────────
   # En su PROPIO job para que tenga su propia ventana de tiempo y no dependa de
