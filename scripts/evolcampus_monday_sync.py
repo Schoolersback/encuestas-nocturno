@@ -388,9 +388,13 @@ def parse_group_dates(group_name):
     m = re.search(r'(\d{1,2}/\d{1,2})\s+al\s+(\d{1,2}/\d{1,2})\s*[-–]\s*(\d{4})', gn)
     if m:
         try:
-            year  = m.group(3)
+            year  = int(m.group(3))
             start = datetime.strptime(f"{m.group(1)}/{year}", "%d/%m/%Y").strftime("%Y-%m-%d")
             end   = datetime.strptime(f"{m.group(2)}/{year}", "%d/%m/%Y").strftime("%Y-%m-%d")
+            # Grupo que cruza de año (ej: "17/12 al 15/02 - 2026"): el año del nombre
+            # es el del inicio, así que el fin cae en el año siguiente.
+            if end < start:
+                end = datetime.strptime(f"{m.group(2)}/{year + 1}", "%d/%m/%Y").strftime("%Y-%m-%d")
             return start, end
         except Exception:
             pass
@@ -1168,9 +1172,11 @@ def mode_sync(dry_run=False, filter_course=None):
         items_cache = preload_board_items(board_id)
         fecha_col_id = col_ids.get("fecha_ultima", "")
         program_dates = preload_program_dates(board_id, group_programa_id, fecha_col_id)
+        program_ends  = preload_program_dates(board_id, group_programa_id, col_ids.get("fecha_fin", ""))
     else:
         items_cache = {}
         program_dates = {}
+        program_ends  = {}
 
     failed_groups = []
 
@@ -1223,7 +1229,10 @@ def mode_sync(dry_run=False, filter_course=None):
             item_name_prog = f"{course_clean} — {group_name}"
             evol_fecha  = program_row.get("fecha_ultima", "")
             monday_fecha = program_dates.get(item_name_prog, "")
-            if evol_fecha and monday_fecha and evol_fecha == monday_fecha and not dry_run:
+            # (salvo que la fecha de fin guardada en Monday esté mal: entonces hay que reescribirla)
+            monday_fin   = program_ends.get(item_name_prog, "")
+            fin_distinto = bool(monday_fin and monday_fin != program_row.get("fecha_fin", ""))
+            if evol_fecha and monday_fecha and evol_fecha == monday_fecha and not fin_distinto and not dry_run:
                 print(f"  ⏭ Sin cambios desde {evol_fecha}, omitiendo")
                 continue
 
