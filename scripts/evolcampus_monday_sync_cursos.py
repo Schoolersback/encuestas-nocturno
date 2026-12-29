@@ -343,6 +343,16 @@ def parse_group_dates(group_name):
                     end_date = dt.strftime("%Y-%m-%d")
             except (ValueError, TypeError):
                 pass
+        # Grupo que cruza de año (ej: "18/11 al 18/02 - 2026"): el año del nombre es
+        # el del inicio, así que el fin cae en el año siguiente. Solo si el año está
+        # escrito en el nombre y no va dentro de las propias fechas.
+        if (year_match and raw_start.count("/") == 1 and raw_end.count("/") == 1
+                and start_date and end_date and end_date < start_date):
+            d, mo = raw_end.split("/")
+            try:
+                end_date = datetime(int(year) + 1, int(mo), int(d)).strftime("%Y-%m-%d")
+            except ValueError:
+                pass
     return start_date, end_date
 
 
